@@ -1,11 +1,10 @@
 # WhatsApp Randevu Hatırlatması Implementation Plan
 
-> **For agentic workers:** REQUIRED SUB-SKILL: superpowers:executing-plans. Steps use checkbox (`- [ ]`) syntax.
 
 **Goal:** İzin veren öğrenciye randevudan 1 saat önce tek bir WhatsApp hatırlatması gitsin.
 **Architecture:** Dış zamanlayıcı → `POST /gorev/hatirlatmalar` → `servis.whatsapp_hatirlatmalari_gonder()` → `whatsapp.sablon_gonder()` (urllib, Meta Cloud API).
 **Tech Stack:** Flask 3.1, SQLite, urllib, pytest.
-**Spec:** `docs/superpowers/specs/2026-11-28-whatsapp-hatirlatma-design.md`
+**Spec:** `docs/specs/2026-11-28-whatsapp-hatirlatma-design.md`
 
 ## Global Constraints
 - Şablon `randevu_hatirlatma`, dil `tr`, değişkenler: ad, "GG.AA Gün", "SS:DD", "<Çamaşır|Kurutma> makinesi <no>".
