@@ -11,8 +11,7 @@ from web import durum_penceresi, giris_gerekli
 
 bp = Blueprint("randevu", __name__)
 
-GUN_ADLARI = ["Pzt", "Sal", "Çar", "Per", "Cum", "Cmt", "Paz"]
-AY_ADLARI = ["Oca", "Şub", "Mar", "Nis", "May", "Haz", "Tem", "Ağu", "Eyl", "Eki", "Kas", "Ara"]
+GUN_ADLARI, AY_ADLARI = servis.GUN_KISA, servis.AY_KISA
 
 
 def _secim():
@@ -29,17 +28,8 @@ def _secim():
 
 @bp.route("/makineler")
 def makine():
-    db.gecmis_randevulari_tamamla()
     simdi = zaman.simdi()
     gunler = kurallar.secilebilir_gunler(simdi)
-
-    # Geçmiş, kapalı ya da gösterilmeyen bir gün seçildiyse ilk açık güne geçilir;
-    # saat o gün yoksa (geçmiş / kapalı) o günün ilk açık saati seçilir
-    secim = _secim()
-    secili_gun = next((g for g in gunler if secim and g.date() == secim.date()), gunler[0])
-    saatler = kurallar.baslangic_saatleri(secili_gun, simdi)
-    saat = secim.hour if secim and secim.hour in saatler else saatler[0]
-    secili_an = f"{secili_gun:%Y-%m-%d} {saat:02d}:00:00"
 
     # Öğrenci kendi çamaşırhanesini görür; giriş yapmamış ziyaretçi listeden seçer
     camasirhaneler = db.camasirhaneler()
@@ -51,10 +41,23 @@ def makine():
         gecerli = {r["laundry_room_id"] for r in camasirhaneler}
         camasirhane = istenen if istenen in gecerli else camasirhaneler[0]["laundry_room_id"]
 
+    # Gün/saat seçilmeden açılınca boş makinesi olan en yakın saat gösterilir.
+    # Geçmiş, kapalı ya da gösterilmeyen bir gün seçildiyse ilk açık güne geçilir;
+    # saat o gün yoksa (geçmiş / kapalı) o günün ilk açık saati seçilir
+    secim = _secim() or servis.ilk_bos_an(camasirhane, gunler, simdi, student_id)
+    secili_gun = next((g for g in gunler if g.date() == secim.date()), gunler[0])
+    saatler = kurallar.baslangic_saatleri(secili_gun, simdi)
+    saat = secim.hour if secim.hour in saatler else saatler[0]
+    secili_an = f"{secili_gun:%Y-%m-%d} {saat:02d}:00:00"
+
     makineler = db.makine_durumlari(secili_an, camasirhane)
     serit = servis.gun_seridi(makineler, camasirhane, secili_gun, simdi, student_id)
     simdiki = {mid: dict(hucreler)[saat] for mid, hucreler in serit.items()}  # seçili saatteki durum (kart ve çizim)
     beyaz_olur = {mid: kurallar.beyaz_sigan_saatler(hucreler) for mid, hucreler in serit.items()}
+    # Seçili saatte boş makinesi olmayan tipler için o günün sonraki ilk boş saati (None: o gün yok)
+    bosalma = {mid: kurallar.bosalma_saati(hucreler, saat) for mid, hucreler in serit.items()}  # dolu kartlarda
+    bos_sayisi = {h: sum(dict(hucreler)[h] == "uygun" for hucreler in serit.values()) for h in saatler}  # saat düğmelerinde
+    ilk_bos = {tip: h for tip, h in kurallar.ilk_bos_saatler(makineler, serit, saat).items() if h != saat}
 
     yikama = durum_penceresi()  # altta çalışan / az önce biten çamaşır
     return render_template(
@@ -62,7 +65,8 @@ def makine():
         hak=servis.haftalik_hak(student_id, secili_an) if student_id else None,
         sirada=db.siradaki_makineler(student_id, secili_an) if student_id else set(),
         camasirhaneler=camasirhaneler, camasirhane=camasirhane, camasirhane_adi=servis.camasirhane_adi(camasirhane),
-        serit=serit, simdiki=simdiki, beyaz_olur=beyaz_olur, arizalar=db.acik_ariza_sayilari(camasirhane),
+        simdiki=simdiki, beyaz_olur=beyaz_olur, ilk_bos=ilk_bos, bos_sayisi=bos_sayisi, bosalma=bosalma,
+        siradaki=servis.siradaki_randevu(student_id) if student_id else None, arizalar=db.acik_ariza_sayilari(camasirhane),
         gunler=gunler, secili_gun=secili_gun, saatler=saatler, saat=saat, bugun=simdi.date(),
         gun_adlari=GUN_ADLARI, ay_adlari=AY_ADLARI, yikama=yikama,
     )
@@ -98,7 +102,21 @@ def randevu_iptal(appointment_id):
         flash("Yalnızca henüz başlamamış randevular iptal edilebilir.", "hata")
     else:
         flash("Randevun iptal edildi.", "basarili")
-    return redirect(url_for("profil.profil"))
+    return redirect(url_for("randevu.makine") if request.form.get("geri") == "makineler" else url_for("profil.profil"))
+
+
+@bp.route("/randevu/<int:appointment_id>/basladim", methods=["POST"])
+@giris_gerekli
+def basladim(appointment_id):
+    """Check-in: öğrenci makineye geldi. İlk 15 dakikada basılmazsa randevu "gelinmedi" olur ve makine boşalır."""
+    sonuc = servis.checkin(appointment_id, session["student_id"])
+    if sonuc == "yok":
+        abort(404)
+    if sonuc == "olmaz":
+        flash("'Başladım' yalnızca randevunun ilk 15 dakikasında kullanılabilir.", "hata")
+    else:
+        flash("Kaydedildi, iyi yıkamalar. Çamaşırın bitince haber vereceğiz.", "basarili")
+    return redirect(url_for("profil.profil") if request.form.get("geri") == "profil" else url_for("randevu.makine"))
 
 
 @bp.route("/sira", methods=["POST"])

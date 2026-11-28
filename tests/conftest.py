@@ -5,8 +5,10 @@ import pytest
 
 from app import app
 import db
+import eposta
 import kurallar
 import migrations
+import servis
 import zaman
 from web import auth
 
@@ -20,13 +22,44 @@ def sabit_zaman(monkeypatch):
     monkeypatch.setattr(zaman, "simdi", lambda: SABIT_AN)
 
 
-def randevu_ekle(conn, student_id, machine_id, baslangic, program=None, status="active"):
-    """Testler için doğrudan SQL ile randevu: bitiş, uygulamadaki gibi kurallar.bitis_saati ile hesaplanır."""
+@pytest.fixture(autouse=True)
+def periyodik_her_istekte(monkeypatch):
+    """Testlerde periyodik işler (bildirim üretme, gelmeyenler...) dakikada bir değil her sayfa açılışında çalışır."""
+    monkeypatch.setattr(servis, "PERIYODIK_ARALIK", 0)
+
+
+def pytest_configure(config):
+    config.addinivalue_line("markers", "dogrulamasiz: doğrulama e-postası otomatik tıklanmaz (doğrulama akışı testleri)")
+
+
+@pytest.fixture(autouse=True)
+def eposta_kutusu(monkeypatch, request):
+    """Gerçek e-posta gönderilmez; gidenler bu listede toplanır: (alici, konu, metin).
+    Kayıt testleri her yerde giriş yapabilsin diye doğrulama e-postası hemen "tıklanır" (dogrulamasiz işaretli testler hariç)."""
+    kutu = []
+    otomatik = request.node.get_closest_marker("dogrulamasiz") is None
+
+    def sahte_gonder(alici, konu, metin):
+        kutu.append((alici, konu, metin))
+        if otomatik and "/dogrula/" in metin:
+            db.eposta_dogrula(db.ogrenci_bul(alici)["student_id"])
+        return True
+
+    monkeypatch.setattr(eposta, "gonder", sahte_gonder)
+    auth._son_eposta.clear()
+    return kutu
+
+
+def randevu_ekle(conn, student_id, machine_id, baslangic, program=None, status="active", checkin=True):
+    """Testler için doğrudan SQL ile randevu: bitiş, uygulamadaki gibi kurallar.bitis_saati ile hesaplanır.
+    checkin=True: öğrenci gelmiş sayılır ('Başladım' basılmış); False ise check-in süresi geçince no_show olur."""
     tip = conn.execute("SELECT machine_type FROM machines WHERE machine_id = ?", (machine_id,)).fetchone()[0]
     bitis = kurallar.bitis_saati(baslangic, tip, program)
     rid = conn.execute(
-        "INSERT INTO appointments (student_id, machine_id, start_time, end_time, program, status) VALUES (?, ?, ?, ?, ?, ?)",
-        (student_id, machine_id, zaman.metin(baslangic), zaman.metin(bitis), program, status)).lastrowid
+        "INSERT INTO appointments (student_id, machine_id, start_time, end_time, program, status, check_in_at)"
+        " VALUES (?, ?, ?, ?, ?, ?, ?)",
+        (student_id, machine_id, zaman.metin(baslangic), zaman.metin(bitis), program, status,
+         zaman.metin(baslangic) if checkin else None)).lastrowid
     conn.commit()
     return rid
 
@@ -66,7 +99,7 @@ def registered_student(client):
         "phone": "05551112233",
         "room": "B-204",
         "password": "password123",
-        "confirm_password": "password123",
+        "confirm_password": "password123", "kvkk": "1",
     }
     client.post("/kayit", data=data)
     return data

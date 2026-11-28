@@ -29,6 +29,13 @@
       {% if yikama.bitti %}Bitiş {{ yikama.bitis }}. Çamaşırını makineden alabilirsin; makine sıradaki randevu için boşaltılmalı.
       {% else %}Başlangıç {{ yikama.baslangic }} · Bitiş <strong>{{ yikama.bitis }}</strong>{% endif %}
     </p>
+    {% if yikama.checkin %}
+      <form method="post" action="{{ url_for('randevu.basladim', appointment_id=yikama.id) }}" class="yikama-checkin">
+        <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+        <button type="submit">Başladım</button>
+        <span>{{ yikama.checkin_son }}'e kadar bas; basmazsan yerin boşalır.</span>
+      </form>
+    {% endif %}
     <div class="cubuk" aria-hidden="true"><span style="width: {{ (yikama.ilerleme * 100) | round(1) }}%"></span></div>
   </div>
 
@@ -53,6 +60,9 @@
   .yikama.bitti { --vurgu: var(--calisiyor); --vurgu-acik: var(--calisiyor-acik); box-shadow: 0 18px 50px #1a7f4b33, inset 0 0 0 1.5px var(--calisiyor); }
   @keyframes yikama-gir { from { transform: translate(-50%, 24px); opacity: 0; } }
 
+  .yikama-checkin { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin: 6px 0; font-size: 12px; color: var(--soluk); }
+  .yikama-checkin button { font: inherit; font-size: 14px; font-weight: 700; padding: 7px 16px; border: 0; border-radius: 999px;
+                           background: var(--calisiyor); color: #fff; cursor: pointer; }
   .yikama-ikon { position: relative; width: 60px; height: 60px; display: grid; place-items: center; }
   .halka { position: absolute; inset: 0; transform: rotate(-90deg); }
   .halka circle { fill: none; stroke-width: 4; }

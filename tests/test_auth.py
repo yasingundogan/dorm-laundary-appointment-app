@@ -68,4 +68,4 @@ def test_b6_session_contains_only_id_and_name(client, registered_student):
         },
     )
     with client.session_transaction() as sess:
-        assert set(sess.keys()) == {"student_id", "student_name"}
+        assert set(sess.keys()) == {"student_id", "student_name", "surum", "gorevli"}  # şifre, e-posta gibi veri yok

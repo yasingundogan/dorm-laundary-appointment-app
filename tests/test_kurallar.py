@@ -76,7 +76,7 @@ def test_randevunun_bitisi_programa_gore_kaydedilir(client, test_db):
     w = test_db.execute("INSERT INTO machines (machine_no, machine_type) VALUES (1, 'washer')").lastrowid
     test_db.commit()
     client.post("/kayit", data={"first_name": "A", "last_name": "B", "email": "a@t.co", "phone": "05550000001",
-                                "room": "A-1", "password": "password123", "confirm_password": "password123"})
+                                "room": "A-1", "password": "password123", "confirm_password": "password123", "kvkk": "1"})
     client.post("/giris", data={"email": "a@t.co", "password": "password123"})
     client.post("/randevu", data={"machine_id": w, "start_time": "2026-11-26 10:00:00", "program": "white"})
     client.post("/randevu", data={"machine_id": w, "start_time": "2026-11-27 10:00:00", "program": "colored"})

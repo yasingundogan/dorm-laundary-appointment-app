@@ -12,31 +12,58 @@
     .camasirhane select { font: inherit; padding: 6px 10px; border: 1px solid var(--cizgi); border-radius: 999px;
                           background: var(--kart); color: var(--yazi); }
 
-    /* Gün şeridi: yatay kaydırılır, günler ortaya oturur. Kenar boşluğu ilk/son günün de ortalanabilmesi için. */
-    .gunler { display: flex; gap: 8px; overflow-x: auto; scroll-snap-type: x mandatory;
-              padding: 6px calc(50% - 32px) 12px; margin: 0 -16px 10px; scrollbar-width: none; }
+    /* Gün şeridi: yatay kaydırılır; gün yalnızca dokununca seçilir (kaydırmak günü değiştirmez) */
+    .gunler { display: flex; gap: 8px; overflow-x: auto; scroll-snap-type: x proximity;
+              padding: 6px 16px 12px; margin: 0 -16px 10px; scrollbar-width: none; }
     .gunler::-webkit-scrollbar { display: none; }
     .gun { flex: none; width: 64px; scroll-snap-align: center; display: grid; justify-items: center; gap: 1px;
            padding: 9px 0; border: 1px solid var(--cizgi); border-radius: 16px; background: var(--kart);
            color: var(--yazi); text-decoration: none; transition: transform .15s; }
+    /* Haftalar renkle ayrılır: bu hafta beyaz, gelecek hafta mavi; pazartesiden önce ek boşluk */
+    .gun.sonraki-hafta { background: var(--camasir-acik); border-color: #1f5ea833; color: var(--camasir); }
+    .gun.hafta-basi { margin-left: 14px; }
     .gun[aria-current] { background: var(--yazi); color: var(--bg); border-color: var(--yazi); transform: scale(1.08); }
     .gun-ad, .gun-ay { font-size: 12px; opacity: .75; }
     .gun-no { font-size: 21px; font-weight: 800; }
 
-    .saatler { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 12px; }
+    /* Gün ve saat seçici: aşağı kaydırınca üst çubuğun altında sabit kalır */
+    .secici { position: sticky; top: 64px; z-index: 5; background: var(--bg); margin: 0 -16px 12px; padding: 4px 16px 8px;
+              box-shadow: 0 10px 12px -12px #14171f40; }
+    /* Saatler tek satır, yana kaydırılır: sabit kutu telefonda az yer kaplasın */
+    .saatler { display: flex; gap: 6px; overflow-x: auto; margin: 0 -16px; padding: 2px 16px; scrollbar-width: none; }
+    .saatler::-webkit-scrollbar { display: none; }
+    .saat { flex: none; display: grid; justify-items: center; line-height: 1.15; }
+    .saat small { font-size: 11px; color: var(--calisiyor); font-weight: 650; }
+    .saat.yok { opacity: .55; }
+    .saat.yok small { color: var(--soluk); }
+    .saat[aria-current] small { color: inherit; opacity: .8; }
+
+    /* Sıradaki randevu kartı */
+    .siradaki { --vurgu: var(--camasir); --vurgu-acik: var(--camasir-acik);
+                display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; margin: 0 0 16px; padding: 14px 16px;
+                border-radius: 18px; background: var(--vurgu-acik); border: 1px solid color-mix(in srgb, var(--vurgu) 25%, transparent); }
+    .siradaki.dryer { --vurgu: var(--kurutma); --vurgu-acik: var(--kurutma-acik); }
+    .siradaki-ikon { flex: none; width: 46px; height: 46px; border-radius: 12px; display: grid; place-items: center;
+                     background: var(--kart); color: var(--vurgu); }
+    .siradaki-ikon svg { width: 28px; height: 28px; }
+    .siradaki-metin { flex: 1; min-width: 180px; }
+    .siradaki-etiket { font-size: 12px; font-weight: 700; color: var(--vurgu); text-transform: uppercase; letter-spacing: .08em; }
+    .siradaki-baslik { font-weight: 800; font-size: 17px; margin: 2px 0; }
+    .siradaki-alt { font-size: 14px; color: var(--soluk); font-variant-numeric: tabular-nums; }
+    .siradaki form { margin: 0; }
+    main.uygulama .siradaki button { background: var(--kart); color: var(--arizali); border: 1px solid var(--arizali-acik);
+                                     font-size: 13px; padding: 6px 12px; }
+    main.uygulama .siradaki button:hover { background: var(--arizali-acik); }
     .saat { padding: 6px 11px; border: 1px solid var(--cizgi); border-radius: 999px; background: var(--kart);
             color: var(--yazi); text-decoration: none; font-size: 14px; font-variant-numeric: tabular-nums; }
     .saat[aria-current] { background: var(--marka); color: var(--marka-yazi); border-color: var(--marka); font-weight: 700; }
     .ozet { color: var(--soluk); margin: 0 0 6px; }
     .ozet strong { color: var(--yazi); }
-    .filtre { display: inline-flex; align-items: center; gap: 8px; font-size: 14px; margin: 0 0 6px; cursor: pointer; }
+    .filtre { display: inline-flex; align-items: center; gap: 8px; font-size: 14px; margin: 0 0 10px; cursor: pointer; }
     .filtre input { width: 18px; height: 18px; accent-color: var(--marka); }
     #liste[aria-busy="true"] { opacity: .5; transition: opacity .1s; }
 
     /* Zaman şeridi açıklaması */
-    .lejant { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 12px; color: var(--soluk); margin: 4px 0 0; padding: 0; list-style: none; }
-    .lejant li { display: inline-flex; align-items: center; gap: 6px; }
-    .lejant i { width: 14px; height: 8px; border-radius: 3px; display: inline-block; }
 
     /* ---- Makine kartları ---- */
     .izgara { display: grid; grid-template-columns: repeat(auto-fill, minmax(156px, 1fr)); gap: 12px; }
@@ -54,21 +81,7 @@
     .durum.ariza { background: var(--arizali-acik); color: var(--arizali); }
 
 
-    /* Zaman şeridi: kartın altında günün her saati */
-    .serit { display: flex; gap: 2px; margin: 0; padding: 0; list-style: none; }
-    .serit li { flex: 1; display: flex; }
-    .hucre { flex: 1; height: 12px; border-radius: 3px; border: 0; padding: 0; display: block; }
-    .hucre.uygun { background: var(--vurgu-acik); box-shadow: inset 0 0 0 1px var(--vurgu); }
-    a.hucre.uygun, button.hucre.uygun { cursor: pointer; }
-    button.hucre.uygun:hover { background: var(--vurgu); }
-    .hucre.bos { background: var(--vurgu-acik); opacity: .55; }
-    .hucre.dolu { background: var(--dolu); opacity: .55; }
-    .hucre.benim { background: var(--vurgu); }
-    .hucre.gecmis { background: var(--cizgi); opacity: .5; }
-    .hucre.ariza { background: repeating-linear-gradient(135deg, var(--bant) 0 3px, var(--arizali-acik) 3px 6px); }
-    .hucre.secili { outline: 2px solid var(--yazi); outline-offset: 1px; }
-    .serit-saat { display: flex; justify-content: space-between; font-size: 10px; color: var(--soluk); margin-top: -4px; }
-
+    #camasir, #kurutma { scroll-margin-top: 230px; }  /* bağlantıyla gelinince başlık üst çubuk ve sabit seçicinin altında kalmasın */
     .al { display: grid; gap: 6px; margin: 2px 0 0; }
     .al select { font: inherit; font-size: 13px; padding: 6px 8px; border: 1px solid var(--cizgi); border-radius: 10px;
                  background: var(--kart); color: var(--yazi); width: 100%; }
@@ -79,6 +92,19 @@
     .ariza-isaret { font-size: 12px; color: var(--arizali); text-align: center; font-weight: 600; }
     .js .al select { display: none; }  /* JavaScript varsa program onay panelinde seçilir */
     main.sadece-bos .makine:not(.durum-uygun) { display: none; }
+    .giris-cta { font-size: 13px; font-weight: 700; color: var(--vurgu); text-align: center; text-decoration: none; }
+    .ilk-bos { font-size: 14px; color: var(--soluk); margin: 0 0 6px; }
+    .ilk-bos a { font-weight: 700; color: var(--yazi); }
+    /* Telefonda üç sütun, küçük çizim ve yazılar: sayfa kısalır, bir ekrana daha çok makine sığar */
+    @media (max-width: 480px) {
+      .izgara { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+      .makine { padding: 8px 7px 9px; border-radius: 16px; gap: 6px; }
+      .no { font-size: 17px; }
+      .durum { font-size: 10.5px; padding: 2px 6px; }
+      .makine .cizim { max-width: 60px; }
+      .al button { font-size: 12.5px; padding: 6px 4px; }
+      .not, .ariza-link, .ariza-isaret, .giris-cta { font-size: 11px; }
+    }
 
     /* ---- Onay paneli: makine tipine göre renk (çamaşır sabun yeşili, kurutma mercan) ---- */
     dialog { --vurgu: var(--camasir); --vurgu-acik: var(--camasir-acik);
@@ -108,6 +134,9 @@
     .program input { accent-color: var(--vurgu); }
     .program label:has(input:checked) { border-color: var(--vurgu); background: var(--vurgu-acik); }
     .dugmeler { display: flex; justify-content: flex-end; gap: 8px; }
+    .oneri-metin { margin: 0 0 18px; line-height: 1.5; }
+    main.uygulama .dugme-evet { display: inline-flex; align-items: center; padding: 10px 20px; border-radius: 999px;
+                                background: var(--vurgu); color: #fff; font-weight: 650; text-decoration: none; }
     main.uygulama dialog button[type="submit"] { background: var(--vurgu); padding: 10px 20px; }
 
     @media (prefers-reduced-motion: reduce) { .gun { transition: none; } }
@@ -132,43 +161,71 @@
     </form>
   {% endif %}
 
-  {# Gün şeridi: yana kaydırınca ortaya gelen gün seçilir, liste sayfa yenilenmeden değişir.
-     JavaScript yoksa her gün normal bir bağlantı olarak çalışır. #}
+  {# Sıradaki randevu: en yakın, henüz başlamamış randevu. Başlamış olan alttaki durum penceresinde görünür. #}
+  {% if siradaki %}
+  <section class="siradaki {{ siradaki.tur }}" aria-labelledby="siradaki-baslik">
+    <span class="siradaki-ikon" aria-hidden="true"><svg><use href="#ikon-takvim"/></svg></span>
+    <div class="siradaki-metin">
+      <div class="siradaki-etiket">Sıradaki randevun</div>
+      <div class="siradaki-baslik" id="siradaki-baslik">{{ siradaki.gun }} {{ siradaki.saat }}</div>
+      <div class="siradaki-alt">{{ siradaki.makine }}{% if siradaki.program %} · {{ siradaki.program }}{% endif %}
+        · <span id="siradaki-sayac" data-kalan="{{ siradaki.kalan_sn }}"></span></div>
+    </div>
+    <form method="post" action="{{ url_for('randevu.randevu_iptal', appointment_id=siradaki.id) }}"
+          onsubmit="return confirm('Bu randevuyu iptal etmek istediğine emin misin?')">
+      <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+      <input type="hidden" name="geri" value="makineler">
+      <button type="submit" aria-label="{{ siradaki.makine }} randevusunu iptal et">İptal</button>
+    </form>
+  </section>
+  {% endif %}
+
+  {# Gün ve saat seçici (yapışkan). Dokunulan gün/saat seçilir, liste sayfa yenilenmeden değişir.
+     JavaScript yoksa her gün ve saat normal bir bağlantı olarak çalışır. #}
+  <div class="secici">
   <nav class="gunler" id="gunler" aria-label="Gün seçimi">
     {% for g in gunler %}
-      <a class="gun" href="{{ url_for('randevu.makine', gun=g.strftime('%Y-%m-%d'), saat=saat, camasirhane=None if session.student_id else camasirhane) }}" data-gun="{{ g.strftime('%Y-%m-%d') }}"
-         {% if g == secili_gun %}aria-current="date"{% endif %}>
+      {% set sonraki = g.isocalendar()[1] != bugun.isocalendar()[1] %}
+      <a class="gun{% if sonraki %} sonraki-hafta{% endif %}{% if g.weekday() == 0 and not loop.first %} hafta-basi{% endif %}" href="{{ url_for('randevu.makine', gun=g.strftime('%Y-%m-%d'), saat=saat, camasirhane=None if session.student_id else camasirhane) }}" data-gun="{{ g.strftime('%Y-%m-%d') }}"
+         {% if sonraki %}title="Gelecek hafta"{% endif %} {% if g == secili_gun %}aria-current="date"{% endif %}>
         <span class="gun-ad">{{ "Bugün" if g.date() == bugun else gun_adlari[g.weekday()] }}</span>
         <span class="gun-no">{{ g.day }}</span>
         <span class="gun-ay">{{ ay_adlari[g.month - 1] }}</span>
       </a>
     {% endfor %}
   </nav>
+  {# Saatler: her saatte randevu alınabilen makine sayısı. Gün değişince #liste ile birlikte yenilenir. #}
+  <nav class="saatler" id="saatler" aria-label="Saat seçimi">
+    {% for s in saatler %}
+      <a class="saat{% if not bos_sayisi[s] %} yok{% endif %}" href="{{ url_for('randevu.makine', gun=secili_gun.strftime('%Y-%m-%d'), saat=s, camasirhane=None if session.student_id else camasirhane) }}"
+         aria-label="{{ '%02d:00' % s }}, {{ bos_sayisi[s] or 'hiç' }} boş makine"
+         {% if s == saat %}aria-current="time"{% endif %}>{{ "%02d:00" % s }}<small>{{ bos_sayisi[s] or "dolu" }}{% if bos_sayisi[s] %} boş{% endif %}</small></a>
+    {% endfor %}
+  </nav>
+  </div>
 
   {# Filtre #liste dışında: gün değişince liste yenilense de seçim korunur #}
-  <label class="filtre"><input type="checkbox" id="sadece-bos"> Sadece boş makineleri göster</label>
+  <label class="filtre"><input type="checkbox" id="sadece-bos"> Sadece boş makineler</label>
 
   {# #liste: gün/saat değişince yalnızca bu bölüm yeniden yüklenir #}
   <div id="liste" data-camasirhane="{{ '' if session.student_id else camasirhane }}">
   {% include "_haftalik_hak.html" %}
 
-  <nav class="saatler" aria-label="Saat seçimi">
-    {% for s in saatler %}
-      <a class="saat" href="{{ url_for('randevu.makine', gun=secili_gun.strftime('%Y-%m-%d'), saat=s, camasirhane=None if session.student_id else camasirhane) }}"
-         {% if s == saat %}aria-current="time"{% endif %}>{{ "%02d:00" % s }}</a>
-    {% endfor %}
-  </nav>
-
   <p class="ozet">
     {{ secili_gun.day }} {{ ay_adlari[secili_gun.month - 1] }} {{ gun_adlari[secili_gun.weekday()] }}, {{ "%02d:00" % saat }}:
     <strong>{{ simdiki.values() | select("eq", "uygun") | list | length }} / {{ makineler | length }}</strong> makine randevuya açık
   </p>
-  <ul class="lejant" aria-label="Zaman şeridi renkleri">
-    <li><i class="hucre uygun" style="--vurgu: var(--camasir); --vurgu-acik: var(--camasir-acik)"></i>boş</li>
-    <li><i class="hucre dolu"></i>dolu</li>
-    <li><i class="hucre benim" style="--vurgu: var(--camasir)"></i>senin</li>
-    <li><i class="hucre gecmis"></i>geçti</li>
-  </ul>
+  {# Seçili saatte boş makinesi olmayan tip için o gün randevu alınabilen sonraki ilk saat: saatleri tek tek denemek gerekmesin #}
+  {% if ilk_bos %}
+  <p class="ilk-bos">İlk boş saat:
+    {% for tip in ilk_bos %}
+      {{ {"washer": "çamaşır", "dryer": "kurutma"}[tip] }}
+      {% if ilk_bos[tip] is none %}<span>bu gün yok</span>
+      {% else %}<a class="saat-sec" href="{{ url_for('randevu.makine', gun=secili_gun.strftime('%Y-%m-%d'), saat=ilk_bos[tip], camasirhane=None if session.student_id else camasirhane) }}">{{ "%02d:00" % ilk_bos[tip] }}</a>{% endif %}
+      {%- if not loop.last %} ·{% endif %}
+    {% endfor %}
+  </p>
+  {% endif %}
 
   {# Aynı yapı iki kez kullanılıyor: önce çamaşır, sonra kurutma makineleri #}
   {% set tur_adi = {"washer": "Çamaşır", "dryer": "Kurutma"} %}
@@ -176,39 +233,20 @@
     <h2 id="{{ 'kurutma' if tip == 'dryer' else 'camasir' }}">{{ baslik }}</h2>
     <div class="izgara">
       {% for m in makineler if m["machine_type"] == tip %}
-        {% set hucreler = serit[m.machine_id] %}
         {% set durum = simdiki[m.machine_id] %}
         {% set ad = tur_adi[tip] ~ " makinesi " ~ m["machine_no"] %}
         <article class="makine {{ tip }} durum-{{ durum }}" aria-label="{{ ad }}" data-machine-id="{{ m['machine_id'] }}">
           <div class="kart-ust">
             <span class="no">{{ m["machine_no"] }}</span>
             <span class="durum {{ durum }}">
-              {{ {"uygun": "Boş", "bos": "Boş", "dolu": "Dolu", "benim": "Senin", "ariza": "Arızalı", "gecmis": "Geçti"}[durum] }}
+              {{ {"uygun": "Boş", "bos": "Yetişmez", "dolu": "Dolu", "benim": "Senin", "ariza": "Arızalı", "gecmis": "Geçti"}[durum] }}
             </span>
           </div>
 
           {{ cizim(m.machine_id, tip, durum) }}
-
-          {# Zaman şeridi: boş saate dokunmak o saat için randevuyu başlatır; diğer saatler o saati seçer #}
-          <ol class="serit" aria-label="{{ ad }}, günün saatleri">
-            {% for h, d in hucreler %}
-              {% set etiket = "%02d:00 " % h ~ {"uygun": "boş", "bos": "boş ama süre sığmıyor", "dolu": "dolu", "benim": "senin randevun", "gecmis": "geçti", "ariza": "arızalı"}[d] %}
-              <li>
-                {% if d == "uygun" and session.student_id %}
-                  <button type="button" class="hucre uygun{% if h == saat %} secili{% endif %}" data-saat="{{ h }}"
-                          data-beyaz="{{ 1 if h in beyaz_olur[m.machine_id] else 0 }}"
-                          aria-label="{{ etiket }}, randevu al" title="{{ etiket }}"></button>
-                {% elif d != "gecmis" %}
-                  <a class="hucre {{ d }}{% if h == saat %} secili{% endif %} saat-sec"
-                     href="{{ url_for('randevu.makine', gun=secili_gun.strftime('%Y-%m-%d'), saat=h, camasirhane=None if session.student_id else camasirhane) }}"
-                     aria-label="{{ etiket }}, bu saati göster" title="{{ etiket }}"></a>
-                {% else %}
-                  <span class="hucre gecmis" title="{{ etiket }}"></span>
-                {% endif %}
-              </li>
-            {% endfor %}
-          </ol>
-          <div class="serit-saat" aria-hidden="true"><span>{{ "%02d" % hucreler[0][0] }}</span><span>{{ "%02d" % (hucreler[-1][0] + 1) }}</span></div>
+          {% if durum == "dolu" %}
+            <div class="not bosalma">{{ "%02d:00 itibarıyla boş" % bosalma[m.machine_id] if bosalma[m.machine_id] else "Gün sonuna kadar dolu" }}</div>
+          {% endif %}
 
           {% if session.student_id %}
             {% if durum == "uygun" %}
@@ -250,6 +288,10 @@
             {% elif not m["out_of_order"] %}
               <a class="ariza-link" href="{{ url_for('yurt.ariza_bildir', machine_id=m['machine_id']) }}">Arıza bildir</a>
             {% endif %}
+          {% elif durum == "uygun" %}
+            <a class="giris-cta" href="{{ url_for('auth.giris') }}" aria-label="Bu makineye randevu almak için giriş yap">Giriş yap →</a>
+          {% elif durum == "bos" %}
+            <div class="not">{{ "Kapanışa" if tip == "dryer" else "Süre" }} yetişmiyor</div>
           {% endif %}
         </article>
       {% endfor %}
@@ -283,6 +325,24 @@
       </div>
     </form>
   </dialog>
+
+  {# Çamaşır randevusundan sonra: kurutmayı da ayırmak ister mi? (flash "oneri": saat, url) #}
+  {% for oneri in get_flashed_messages(category_filter=["oneri"])[:1] %}
+  <dialog id="kurutma-oneri" class="dryer" aria-labelledby="oneri-baslik">
+    <div class="onay-ust">
+      <span class="onay-ikon" aria-hidden="true"><svg><use href="#ikon-dryer"/></svg></span>
+      <div>
+        <div class="onay-tur">Kurutma</div>
+        <h2 id="oneri-baslik">Kurutmayı da ayıralım mı?</h2>
+      </div>
+    </div>
+    <p class="oneri-metin">Çamaşırın <strong>{{ oneri.saat }}</strong>'de bitiyor. O saat için bir kurutma makinesi seçebilirsin.</p>
+    <div class="dugmeler">
+      <button type="button" class="ikincil" id="oneri-hayir">Hayır</button>
+      <a class="dugme-evet" href="{{ oneri.url }}" id="oneri-evet">Evet</a>
+    </div>
+  </dialog>
+  {% endfor %}
 </main>
 {% include "_yikama_popup.html" %}
 {% endblock %}
@@ -344,6 +404,11 @@
     onay.showModal();
   }
   document.getElementById("vazgec").addEventListener("click", () => onay.close());
+  const oneri = document.getElementById("kurutma-oneri");
+  if (oneri) {
+    oneri.showModal();
+    document.getElementById("oneri-hayir").addEventListener("click", () => oneri.close());
+  }
 
   // Liste yeniden yüklendiğinde kartlar değişir; bu yüzden olaylar belgeye bağlanır
   document.addEventListener("submit", e => {
@@ -366,6 +431,8 @@
       if (yanit.redirected) return location.assign(yanit.url);  // oturum düştüyse giriş sayfasına
       const yeni = new DOMParser().parseFromString(await yanit.text(), "text/html");
       liste.replaceWith(yeni.getElementById("liste"));
+      document.getElementById("saatler").replaceWith(yeni.getElementById("saatler"));
+      seciliSaatiGoster();
       document.querySelectorAll(".mesaj").forEach(m => m.remove());  // eski uyarı yeni güne ait değil
       history.replaceState(null, "", url);
     } catch {
@@ -383,23 +450,8 @@
     yukle(`${location.pathname}?gun=${gun.dataset.gun}&saat=${Number(saat)}` + (camasirhane ? `&camasirhane=${camasirhane}` : ""));
   }
 
-  // Kaydırma durunca ortadaki gün seçilir
-  let kaydirmaZamanlayici;
-  serit.addEventListener("scroll", () => {
-    clearTimeout(kaydirmaZamanlayici);
-    kaydirmaZamanlayici = setTimeout(() => {
-      const orta = serit.getBoundingClientRect().left + serit.clientWidth / 2;
-      const enYakin = [...serit.children].reduce((a, b) => {
-        const uzaklik = el => Math.abs(el.getBoundingClientRect().left + el.offsetWidth / 2 - orta);
-        return uzaklik(b) < uzaklik(a) ? b : a;
-      });
-      gunSec(enYakin);
-    }, 150);
-  });
-
   document.addEventListener("click", e => {
     const gun = e.target.closest(".gun"), saat = e.target.closest(".saat, .saat-sec");
-    const bosHucre = e.target.closest("button.hucre.uygun");
     if (gun) {
       // Tıklanan gün ortaya kayar ve seçilir
       e.preventDefault();
@@ -408,18 +460,30 @@
     } else if (saat) {
       e.preventDefault();
       yukle(saat.href);
-    } else if (bosHucre) {
-      // Zaman şeridinde boş saate dokunmak: o saat için onay paneli
-      const kart = bosHucre.closest(".makine");
-      const gunStr = seciliGun().dataset.gun;
-      const h = String(bosHucre.dataset.saat).padStart(2, "0");
-      randevuBaslat({ machineId: kart.dataset.machineId,
-                      makine: kart.getAttribute("aria-label"), tur: kart.classList.contains("dryer") ? "dryer" : "washer",
-                      startTime: `${gunStr} ${h}:00:00`, beyazOlur: bosHucre.dataset.beyaz === "1" });
     }
   });
 
   seciliGun()?.scrollIntoView({ inline: "center", block: "nearest" });
+  // Seçili saat tek satırlık saat şeridinde görünür olsun (sayfa dikey kaymadan)
+  function seciliSaatiGoster() {
+    const seritSaat = document.getElementById("saatler"), s = seritSaat.querySelector("[aria-current]");
+    if (s) seritSaat.scrollLeft = s.offsetLeft - (seritSaat.clientWidth - s.offsetWidth) / 2;
+  }
+  seciliSaatiGoster();
+
+  // Sıradaki randevuya geri sayım: sunucunun verdiği kalan saniyeden yürür
+  const siradakiSayac = document.getElementById("siradaki-sayac");
+  if (siradakiSayac) {
+    const bitis = Date.now() + Number(siradakiSayac.dataset.kalan) * 1000;
+    const yaz = () => {
+      const s = Math.max(0, Math.floor((bitis - Date.now()) / 1000));
+      const g = Math.floor(s / 86400), sa = Math.floor(s % 86400 / 3600), dk = Math.floor(s % 3600 / 60);
+      siradakiSayac.textContent = s === 0 ? "başlıyor" : g ? `${g} gün ${sa} sa sonra` : sa ? `${sa} sa ${dk} dk sonra`
+                                : `${dk} dk ${String(s % 60).padStart(2, "0")} sn sonra`;
+    };
+    yaz();
+    setInterval(yaz, 1000);
+  }
 
   // "Sadece boş" filtresi: tercih bu tarayıcıda hatırlanır (depolama kapalıysa da filtre çalışır)
   const filtre = document.getElementById("sadece-bos");

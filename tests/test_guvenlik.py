@@ -11,7 +11,7 @@ import zaman
 def kayit_ve_giris(client, email, phone):
     client.post("/kayit", data={
         "first_name": "Test", "last_name": "Ogrenci", "email": email, "phone": phone,
-        "room": "A-1", "password": "password123", "confirm_password": "password123",
+        "room": "A-1", "password": "password123", "confirm_password": "password123", "kvkk": "1",
     })
     client.post("/giris", data={"email": email, "password": "password123"})
 
@@ -60,7 +60,7 @@ def test_eposta_kucuk_harfe_cevrilir_ve_bosluklar_atilir(client, test_db):
 @pytest.mark.parametrize("alan, deger", [("email", "eposta-degil"), ("email", "a@b"), ("phone", "12345"), ("phone", "abc5551112233")])
 def test_gecersiz_eposta_ve_telefon_reddedilir(client, test_db, alan, deger):
     data = {"first_name": "A", "last_name": "B", "email": "a@b.co", "phone": "05551112233",
-            "room": "A-1", "password": "password123", "confirm_password": "password123", alan: deger}
+            "room": "A-1", "password": "password123", "confirm_password": "password123", "kvkk": "1", alan: deger}
     assert client.post("/kayit", data=data).status_code == 200
     assert test_db.execute("SELECT COUNT(*) FROM students").fetchone()[0] == 0
 

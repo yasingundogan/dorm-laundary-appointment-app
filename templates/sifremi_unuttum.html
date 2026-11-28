@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% block baslik %}Şifremi Unuttum{% endblock %}
+{% block govde_sinifi %}fotograf-sayfa{% endblock %}
+{% block ust %}<a href="{{ url_for('auth.giris') }}" class="ust-dugme">Giriş yap</a>{% endblock %}
+
+{% block stil %}
+{% include "_fotograf_stil.html" %}
+{% endblock %}
+
+{% block icerik %}
+<main class="sahne">
+  {% include "_fotograf_resim.html" %}
+
+  <section class="tanitim">
+    <p class="ust-etiket">DormLaundary · Yurt çamaşırhanesi</p>
+    <h1>Şifreni sıfırla.</h1>
+    <p class="metin">E-posta adresine yeni şifre belirleme bağlantısı gönderelim.</p>
+  </section>
+
+  <section class="kart" aria-labelledby="sifre-baslik">
+    <h2 id="sifre-baslik">Şifremi unuttum</h2>
+    <form method="post" data-gonderiliyor="Gönderiliyor…">
+      <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+      <div class="alan">
+        <label for="email">E-posta</label>
+        <input id="email" name="email" type="email" inputmode="email" autocomplete="email" autocapitalize="none"
+               placeholder="ornek@universite.edu.tr" required autofocus>
+      </div>
+      <button class="gonder" type="submit">Bağlantı gönder</button>
+    </form>
+    <div class="alt">
+      <span>Şifreni hatırladın mı? <a href="{{ url_for('auth.giris') }}">Giriş yap</a></span>
+    </div>
+  </section>
+</main>
+{% endblock %}
+
+{% block script %}
+{% include "_fotograf_js.html" %}
+{% endblock %}

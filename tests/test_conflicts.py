@@ -84,7 +84,7 @@ def test_e1_e4_weekly_washer_quota(test_db):
     )
     test_db.commit()
 
-    assert db.haftalik_camasir_sayisi(s_id, "2026-11-18 12:00:00") == 2  # E1
-    assert db.haftalik_camasir_sayisi(s_id, "2026-11-22 16:00:00") == 2  # E2 (Sunday, same week)
-    assert db.haftalik_camasir_sayisi(s_id, "2026-11-23 09:00:00") == 0  # E3 (Monday, next week)
-    assert db.haftalik_camasir_sayisi(s_id, "2026-11-15 20:00:00") == 0  # E4 (Previous week)
+    assert db.haftalik_randevu_sayisi(s_id, "2026-11-18 12:00:00", "washer") == 2  # E1
+    assert db.haftalik_randevu_sayisi(s_id, "2026-11-22 16:00:00", "washer") == 2  # E2 (Sunday, same week)
+    assert db.haftalik_randevu_sayisi(s_id, "2026-11-23 09:00:00", "washer") == 0  # E3 (Monday, next week)
+    assert db.haftalik_randevu_sayisi(s_id, "2026-11-15 20:00:00", "washer") == 0  # E4 (Previous week)

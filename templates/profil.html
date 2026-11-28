@@ -25,7 +25,8 @@
     .gecmis li { opacity: .75; }
     .profil > div { flex: 1; min-width: 0; }
     .duzenle { flex: none; font-size: 14px; font-weight: 600; color: var(--marka); }
-    .iptal { margin: 0; flex: none; }
+    .iptal, .basladim { margin: 0; flex: none; }
+    main.uygulama .basladim button { background: var(--calisiyor); font-size: 13px; padding: 5px 12px; }
     main.uygulama .iptal button { background: none; color: var(--arizali); border: 1px solid var(--arizali-acik);
                                   font-size: 13px; padding: 4px 10px; border-radius: 999px; }
     main.uygulama .iptal button:hover { background: var(--arizali-acik); }
@@ -70,6 +71,14 @@
           {%- if r["program"] %} · {{ "Renkli" if r["program"] == "colored" else "Beyaz" }}{% endif %}</div>
         <div class="zaman">{{ r["start_time"][:10] }} · {{ r["start_time"][11:16] }}–{{ r["end_time"][11:16] }}</div>
       </div>
+      {% if r["appointment_id"] in checkin_acik %}
+        {# Check-in: randevunun ilk 15 dakikasında; basılmazsa randevu "gelinmedi" olur ve makine boşalır #}
+        <form method="post" action="{{ url_for('randevu.basladim', appointment_id=r['appointment_id']) }}" class="basladim">
+          <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+          <input type="hidden" name="geri" value="profil">
+          <button type="submit">Başladım</button>
+        </form>
+      {% endif %}
       {% if sayac and r["start_time"] > simdi %}
         {# İptal: yalnızca henüz başlamamış randevular #}
         <form method="post" action="{{ url_for('randevu.randevu_iptal', appointment_id=r['appointment_id']) }}" class="iptal"

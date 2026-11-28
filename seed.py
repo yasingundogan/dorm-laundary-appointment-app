@@ -60,9 +60,16 @@ for i in range(1, 1001):
     oda_no = f"{blok}-{kat}{oda:02d}"      # örnek: "B-204"
 
     conn.execute(
-        "insert into students (student_name, student_surname, student_mail , student_phone_no , room_no , student_password_hash, laundry_room_id) values (?, ?, ?, ?, ? ,?, ?)",
+        "insert into students (student_name, student_surname, student_mail , student_phone_no , room_no , student_password_hash,"
+        " laundry_room_id, email_dogrulandi_at) values (?, ?, ?, ?, ? ,?, ?, '2026-10-01 00:00:00')",
         (ad , soyad , email , telefon , oda_no , sifre_hash, BLOKLAR.index(blok) + 1)
     )
+
+# A Blok'un yurt görevlisi (Görevli paneli: arıza onaylama, makineyi onarıldı işaretleme)
+conn.execute(
+    "insert into students (student_name, student_surname, student_mail, student_phone_no, room_no, student_password_hash,"
+    " laundry_room_id, email_dogrulandi_at, is_staff) values ('Görevli', 'A Blok', 'gorevli@ornek.com', '05320000000',"
+    " 'Görevli odası', ?, 1, '2026-10-01 00:00:00', 1)", (sifre_hash,))
 
 gunler = [
     ("2026-10-05", False),   # pazartesi
@@ -95,10 +102,11 @@ for student_id in range(1, 1001):
 
         try:
             conn.execute(
-                "insert into appointments (student_id, machine_id, start_time, end_time, program) values (?, ?, ?, ?, ?)",
+                # Geçmiş örnek randevular: öğrenci gelmiş sayılır (check-in başlangıçta yapılmış)
+                "insert into appointments (student_id, machine_id, start_time, end_time, program, check_in_at) values (?, ?, ?, ?, ?, ?)",
                 (student_id , machine_id , start_time ,
                  kurallar.bitis_saati(datetime.strptime(start_time, "%Y-%m-%d %H:%M:%S"), "washer", program).strftime("%Y-%m-%d %H:%M:%S"),
-                 program)
+                 program, start_time)
             )
             eklenen += 1
         except sqlite3.IntegrityError:

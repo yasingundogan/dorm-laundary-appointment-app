@@ -2,8 +2,9 @@
 Sayfalar formu okur, servis.py'yi çağırır, sonucu gösterir; iş kuralı içermez."""
 from functools import wraps
 
-from flask import current_app, redirect, request, session, url_for
+from flask import abort, current_app, redirect, request, session, url_for
 
+import db
 import servis
 
 
@@ -13,6 +14,19 @@ def giris_gerekli(gorunum):
     def sarmal(*args, **kwargs):
         if not session.get("student_id"):
             return redirect(url_for("auth.giris"))
+        return gorunum(*args, **kwargs)
+    return sarmal
+
+
+def gorevli_gerekli(gorunum):
+    """Yalnızca yurt görevlisi. Yetki her istekte veritabanından okunur (görevlilikten çıkarılan hemen erişimini kaybeder);
+    görevli olmayan için sayfa yokmuş gibi davranılır."""
+    @wraps(gorunum)
+    def sarmal(*args, **kwargs):
+        if not session.get("student_id"):
+            return redirect(url_for("auth.giris"))
+        if not db.ogrenci_getir(session["student_id"])["is_staff"]:
+            abort(404)
         return gorunum(*args, **kwargs)
     return sarmal
 

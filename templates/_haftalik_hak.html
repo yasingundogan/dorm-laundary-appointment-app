@@ -1,4 +1,5 @@
-{# Haftalık kalan çamaşır hakkı kutusu. Beklenen: hak = {"kalan", "toplam", "aralik"} (app.haftalik_hak) #}
+{# Haftalık kalan çamaşır ve kurutma hakkı kutusu.
+   Beklenen: hak = {"kalan", "toplam", "kurutma_kalan", "kurutma_toplam", "aralik"} (servis.haftalik_hak) #}
 {% if hak %}
 <div class="hak {{ 'bitti' if hak.kalan == 0 }}">
   <span class="hak-ikon" aria-hidden="true"><svg><use href="#ikon-washer"/></svg></span>
@@ -6,7 +7,8 @@
     <div class="hak-baslik">Haftalık çamaşır hakkı: <strong>{{ hak.kalan }} / {{ hak.toplam }}</strong> kaldı</div>
     <div class="hak-alt">
       {{ hak.aralik }} haftası
-      {%- if hak.kalan == 0 %} · Bu hafta yeni çamaşır randevusu alamazsın. Kurutma sınırsız.{% endif %}
+      · Kurutma: <strong>{{ hak.kurutma_kalan }} / {{ hak.kurutma_toplam }}</strong> kaldı
+      {%- if hak.kalan == 0 %} · Bu hafta yeni çamaşır randevusu alamazsın.{% endif %}
     </div>
   </div>
   <span class="hak-noktalar" aria-hidden="true">
