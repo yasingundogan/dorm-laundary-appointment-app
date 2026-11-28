@@ -21,7 +21,7 @@ def ts(dt):
 def kayit_ve_giris(client, email, phone):
     client.post("/kayit", data={
         "first_name": "Test", "last_name": "Ogrenci", "email": email, "phone": phone,
-        "room": "A-1", "password": "password123", "confirm_password": "password123",
+        "room": "A-1", "password": "password123", "confirm_password": "password123", "kvkk": "1",
     })
     client.post("/giris", data={"email": email, "password": "password123"})
 
@@ -176,7 +176,7 @@ def test_beyaz_yikama_bir_saat_surer(ortam):
     from app import app
     b = app.test_client()
     b.post("/kayit", data={"first_name": "B", "last_name": "B", "email": "b@test.co", "phone": "05550000002",
-                           "room": "A-2", "password": "password123", "confirm_password": "password123"})
+                           "room": "A-2", "password": "password123", "confirm_password": "password123", "kvkk": "1"})
     b.post("/giris", data={"email": "b@test.co", "password": "password123"})
     b.post("/randevu", data={"machine_id": ortam["washer"], "start_time": ts(yarin(11)), "program": "colored"})
     saatler = [r[0][11:13] for r in db.execute("SELECT start_time FROM appointments ORDER BY start_time")]
@@ -255,3 +255,46 @@ def test_profilde_son_dakika_iptali_etiketi(ortam):
     db.commit()
     html = ortam["client"].get("/profil").get_data(as_text=True)
     assert html.count("Son dakika iptali") == 1 and html.count("İptal edildi") == 1
+
+
+# ---- Hesap silme ----
+def test_yanlis_sifreyle_hesap_silinmez(ortam):
+    res = ortam["client"].post("/profil/sil", data={"password": "yanlis-sifre"}, follow_redirects=True)
+    assert "Şifre yanlış." in res.get_data(as_text=True)
+    assert ortam["db"].execute("SELECT student_mail FROM students WHERE student_id = ?", (ortam["a"],)).fetchone()[0] == "a@test.co"
+
+
+def test_hesap_silinince_kisisel_veri_kalmaz(ortam, tmp_path, monkeypatch):
+    db, c, a = ortam["db"], ortam["client"], ortam["a"]
+    monkeypatch.setitem(app.config, "UPLOAD_DIR", str(tmp_path))
+    (tmp_path / "foto.jpg").write_bytes(b"x")
+    gecmis = randevu_ekle(db, a, ortam["washer"], zaman.simdi() - timedelta(days=1), "colored")
+    gelecek = randevu_ekle(db, a, ortam["dryer"], yarin(14))
+    db.execute("INSERT INTO fault_reports (machine_id, student_id, description, photo_path) VALUES (?, ?, 'Bozuk', 'foto.jpg')",
+               (ortam["washer"], a))
+    db.execute("INSERT INTO lost_items (laundry_room_id, student_id, description) VALUES (1, ?, 'Havlu')", (a,))
+    db.execute("INSERT INTO notifications (student_id, kind, message) VALUES (?, 'sira', 'x')", (a,))
+    db.commit()
+
+    # B, A'nın kurutmasının kapattığı 15:00 için sırada bekliyor
+    b = app.test_client()
+    kayit_ve_giris(b, "b@test.co", "05550000002")
+    b.post("/sira", data={"machine_id": ortam["dryer"], "start_time": ts(yarin(15))})
+
+    res = c.post("/profil/sil", data={"password": "password123"})
+    assert res.status_code == 302 and res.headers["Location"].endswith("/giris")
+
+    ogrenci = db.execute("SELECT * FROM students WHERE student_id = ?", (a,)).fetchone()
+    assert "a@test.co" not in tuple(ogrenci) and "05550000001" not in tuple(ogrenci) and "A-1" not in tuple(ogrenci)
+    durumlar = dict(db.execute("SELECT appointment_id, status FROM appointments").fetchall())
+    assert durumlar[gelecek] == "cancelled" and durumlar[gecmis] == "active"        # geçmiş randevu kalır
+    assert db.execute("SELECT photo_path FROM fault_reports").fetchone()[0] is None and not (tmp_path / "foto.jpg").exists()
+    assert db.execute("SELECT resolved_at FROM lost_items").fetchone()[0] is not None
+    assert db.execute("SELECT COUNT(*) FROM notifications WHERE student_id = ?", (a,)).fetchone()[0] == 0
+    assert "boşaldı" in b.get("/bildirimler").get_data(as_text=True)               # sıradaki haber aldı
+
+    assert c.get("/profil").status_code == 302                                       # oturum kapandı
+    c.post("/giris", data={"email": "a@test.co", "password": "password123"})
+    assert c.get("/profil").status_code == 302                                       # eski bilgilerle girilemez
+    kayit_ve_giris(app.test_client(), "a@test.co", "05550000001")                    # aynı bilgilerle yeniden kayıt olunur
+    assert db.execute("SELECT COUNT(*) FROM students WHERE student_mail = 'a@test.co'").fetchone()[0] == 1

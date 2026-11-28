@@ -1,7 +1,8 @@
 """Profil: bilgiler, randevularım, bilgileri düzenleme."""
+import os
 import sqlite3
 
-from flask import Blueprint, flash, redirect, render_template, request, session, url_for
+from flask import Blueprint, current_app, flash, redirect, render_template, request, session, url_for
 
 import db
 import kurallar
@@ -54,3 +55,20 @@ def profil_duzenle():
     session["student_name"] = alanlar["first_name"]  # üst çubuktaki ad güncellensin
     flash("Bilgilerin güncellendi.", "basarili")
     return redirect(url_for("profil.profil"))
+
+
+@bp.route("/profil/sil", methods=["POST"])
+@giris_gerekli
+def hesap_sil():
+    hata, fotolar = servis.hesap_sil(session["student_id"], request.form.get("password", ""))
+    if hata:
+        flash(hata, "hata")
+        return redirect(url_for("profil.profil_duzenle", _anchor="hesap-sil"))
+    for foto in fotolar:  # dosya zaten yoksa sorun değil; kayıttaki bağlantı silindi
+        try:
+            os.remove(os.path.join(current_app.config["UPLOAD_DIR"], foto))
+        except FileNotFoundError:
+            pass
+    session.clear()
+    flash("Hesabın silindi. Kişisel bilgilerin kaldırıldı ve gelecekteki randevuların iptal edildi.", "basarili")
+    return redirect(url_for("auth.giris"))

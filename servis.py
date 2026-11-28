@@ -3,8 +3,11 @@
 Web sayfaları (web/) yalnızca formu okur, buradaki fonksiyonları çağırır ve sonucu gösterir.
 Görevli paneli ya da ileride bir API de aynı fonksiyonları kullanır.
 """
+import secrets
 import sqlite3
 from datetime import datetime, timedelta
+
+from werkzeug.security import generate_password_hash
 
 import db
 import kurallar
@@ -142,3 +145,18 @@ def sira_hatasi(student_id, machine_id, baslangic):
     if makine is None or makine["laundry_room_id"] != ogrenci_camasirhanesi(student_id) or baslangic <= zaman.simdi():
         return "Bu saat için sıraya girilemez."
     return None
+
+
+def hesap_sil(student_id, sifre):
+    """Şifre doğruysa hesabı kapatır: gelecekteki randevular iptal edilir (sırada bekleyenlere haber gider),
+    kişisel veriler anonimleştirilir. (hata, silinecek_fotolar) döner; hata None ise hesap kapandı."""
+    ogrenci = db.ogrenci_getir(student_id)
+    if ogrenci is None or db.ogrenci_dogrula(ogrenci["student_mail"], sifre) is None:
+        return "Şifre yanlış.", []
+    kullanilamaz_hash = generate_password_hash(secrets.token_urlsafe(32))  # bu hesaba bir daha girilemez
+    with db.islem() as conn:
+        for appointment_id in db.gelecek_randevular(student_id, conn):
+            db.randevu_iptal(appointment_id, conn)
+            db.sirayi_bilgilendir(appointment_id, conn)
+        fotolar = db.ogrenci_anonimlestir(student_id, kullanilamaz_hash, conn)
+    return None, fotolar

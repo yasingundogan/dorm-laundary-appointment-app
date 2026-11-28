@@ -469,3 +469,30 @@ def sirayi_bilgilendir(appointment_id, conn):
         )
         conn.execute("delete from waitlist where waitlist_id = ?", (b["waitlist_id"],))
     return len(bekleyenler)
+
+
+# ---- Hesap silme ----
+
+def gelecek_randevular(student_id, conn):
+    return [r[0] for r in conn.execute(
+        "select appointment_id from appointments where student_id = ? and status = 'active' and start_time > ?",
+        (student_id, zaman.simdi_metin())
+    )]
+
+
+def ogrenci_anonimlestir(student_id, sifre_hash, conn):
+    """Kişisel veriler silinir; randevu ve arıza kayıtları istatistik için kimliksiz kalır (KVKK m. 7: anonim hale getirme).
+    E-posta ve telefon boşalır: aynı kişi yeniden kayıt olabilir. Silinen arıza fotoğraflarının dosya adlarını döndürür."""
+    fotolar = [r[0] for r in conn.execute(
+        "select photo_path from fault_reports where student_id = ? and photo_path is not null", (student_id,))]
+    conn.execute(
+        "update students set student_name = 'Silinmiş', student_surname = 'hesap', student_phone_no = ?,"
+        " student_mail = ?, room_no = '-', student_password_hash = ? where student_id = ?",
+        (f"silindi-{student_id}", f"silindi-{student_id}@silindi.invalid", sifre_hash, student_id)
+    )
+    conn.execute("update fault_reports set photo_path = null where student_id = ?", (student_id,))
+    conn.execute("update lost_items set resolved_at = ? where student_id = ? and resolved_at is null",
+                 (zaman.simdi_metin(), student_id))
+    conn.execute("delete from notifications where student_id = ?", (student_id,))
+    conn.execute("delete from waitlist where student_id = ?", (student_id,))
+    return fotolar

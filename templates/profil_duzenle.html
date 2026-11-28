@@ -6,6 +6,10 @@
 <style>
     form.kart { grid-template-columns: 1fr 1fr; margin-top: 16px; }
     .alan.tam, .dugmeler, form.kart > .mesaj { grid-column: 1 / -1; }
+    .tehlike { margin-top: 40px; }
+    .tehlike h2 { font-size: 18px; color: var(--arizali); margin-bottom: 6px; }
+    .tehlike form.kart { border-color: var(--arizali-acik); }
+    main.uygulama .tehlike button.sil { background: var(--arizali); color: #fff; border-color: var(--arizali); }
     @media (max-width: 480px) { form.kart { grid-template-columns: 1fr; } }
 </style>
 {% endblock %}
@@ -44,5 +48,19 @@
       <button type="submit">Kaydet</button>
     </div>
   </form>
+
+  <section class="tehlike" id="hesap-sil" aria-labelledby="hesap-sil-baslik">
+    <h2 id="hesap-sil-baslik">Hesabı sil</h2>
+    <p class="aciklama">Ad, iletişim ve oda bilgilerin silinir; gelecekteki randevuların iptal edilir, kayıp eşya ilanların
+      kapanır, arıza fotoğrafların silinir. Geçmiş randevular istatistik için kimliksiz olarak kalır.
+      Bu işlem geri alınamaz.</p>
+    <form method="post" action="{{ url_for('profil.hesap_sil') }}" class="kart"
+          onsubmit="return confirm('Hesabını kalıcı olarak silmek istediğine emin misin?')">
+      <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+      <div class="alan tam"><label for="sil-sifre">Onay için şifren</label>
+        <input id="sil-sifre" name="password" type="password" autocomplete="current-password" required></div>
+      <div class="dugmeler"><button type="submit" class="sil">Hesabımı sil</button></div>
+    </form>
+  </section>
 </main>
 {% endblock %}
