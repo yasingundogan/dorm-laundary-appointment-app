@@ -33,7 +33,8 @@ for blueprint in (auth.bp, randevu.bp, profil.bp, bildirim.bp, yurt.bp):
 # ---- CSRF koruması: her POST formu oturumdaki gizli anahtarı geri göndermek zorunda ----
 @app.before_request
 def csrf_kontrol():
-    if request.method == "POST" and app.config.get("CSRF_ACIK", True):
+    # Bildirim görevi tarayıcıdan değil dış zamanlayıcıdan gelir; onu CRON_KEY korur
+    if request.method == "POST" and app.config.get("CSRF_ACIK", True) and request.endpoint != "bildirim.gorev":
         beklenen = session.get("csrf")
         if not beklenen or not hmac.compare_digest(beklenen, request.form.get("csrf", "")):
             abort(400, "Form süresi doldu, sayfayı yenileyip tekrar deneyin.")

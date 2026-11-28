@@ -6,6 +6,8 @@
 <style>
     form.kart { grid-template-columns: 1fr 1fr; margin-top: 16px; }
     .alan.tam, .dugmeler, form.kart > .mesaj { grid-column: 1 / -1; }
+    .secim { display: flex; align-items: center; gap: 8px; font-weight: 600; cursor: pointer; }
+    .alan .secim input { width: 18px; height: 18px; margin: 0; accent-color: var(--marka); }
     .tehlike { margin-top: 40px; }
     .tehlike h2 { font-size: 18px; color: var(--arizali); margin-bottom: 6px; }
     .tehlike form.kart { border-color: var(--arizali-acik); }
@@ -43,6 +45,12 @@
     <div class="alan tam"><label for="eposta">E-posta</label>
       <input id="eposta" value="{{ ogrenci['student_mail'] }}" readonly aria-describedby="eposta-ipucu">
       <span class="ipucu" id="eposta-ipucu">E-posta giriş adın olduğu için değiştirilemez.</span></div>
+    {% set whatsapp_secili = f.get('whatsapp') if form else ogrenci['whatsapp_onay_at'] %}
+    <div class="alan tam">
+      <label class="secim"><input type="checkbox" name="whatsapp" value="1" aria-describedby="whatsapp-ipucu"
+             {% if whatsapp_secili %}checked{% endif %}> Randevu hatırlatmalarını WhatsApp'tan al</label>
+      <span class="ipucu" id="whatsapp-ipucu">Randevundan 1 saat önce telefon numarana tek bir WhatsApp mesajı gelir.
+        İstediğin zaman buradan kapatabilirsin.</span></div>
     <div class="dugmeler">
       <a href="{{ url_for('profil.profil') }}" class="vazgec">Vazgeç</a>
       <button type="submit">Kaydet</button>

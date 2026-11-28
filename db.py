@@ -168,7 +168,7 @@ def ogrenci_getir(student_id):
     try:
         return conn.execute(
             "select s.student_name, s.student_surname, s.student_mail, s.student_phone_no, s.room_no, s.laundry_room_id,"
-            " l.dorm_name, l.block_name"
+            " s.whatsapp_onay_at, l.dorm_name, l.block_name"
             " from students s join laundry_rooms l on l.laundry_room_id = s.laundry_room_id where s.student_id = ?",
             (student_id,)
         ).fetchone()
@@ -487,7 +487,7 @@ def ogrenci_anonimlestir(student_id, sifre_hash, conn):
         "select photo_path from fault_reports where student_id = ? and photo_path is not null", (student_id,))]
     conn.execute(
         "update students set student_name = 'Silinmiş', student_surname = 'hesap', student_phone_no = ?,"
-        " student_mail = ?, room_no = '-', student_password_hash = ? where student_id = ?",
+        " student_mail = ?, room_no = '-', student_password_hash = ?, whatsapp_onay_at = null where student_id = ?",
         (f"silindi-{student_id}", f"silindi-{student_id}@silindi.invalid", sifre_hash, student_id)
     )
     conn.execute("update fault_reports set photo_path = null where student_id = ?", (student_id,))
@@ -496,3 +496,36 @@ def ogrenci_anonimlestir(student_id, sifre_hash, conn):
     conn.execute("delete from notifications where student_id = ?", (student_id,))
     conn.execute("delete from waitlist where student_id = ?", (student_id,))
     return fotolar
+
+
+# ---- WhatsApp hatırlatması ----
+
+def whatsapp_onayi_yaz(student_id, acik):
+    conn = baglanti_al()
+    try:
+        conn.execute("update students set whatsapp_onay_at = ? where student_id = ?",
+                     (zaman.simdi_metin() if acik else None, student_id))
+        conn.commit()
+    finally:
+        conn.close()
+
+
+def hatirlatilacaklari_al(simdi, onceden):
+    """Hatırlatma zamanı gelmiş randevuları işaretleyip döndürür (işaretlenen bir daha dönmez: iki kez gönderilmez).
+    Koşullar: aktif, öğrencinin izni açık, henüz başlamamış ve en geç `onceden` sonra başlıyor,
+    başlangıçtan en az `onceden` önce alınmış (az önce alınan randevu hatırlatılmaz)."""
+    simdi_m, son_m, fark = zaman.metin(simdi), zaman.metin(simdi + onceden), f"-{int(onceden.total_seconds())} seconds"
+    with islem() as conn:
+        satirlar = conn.execute("""
+            select a.appointment_id, a.start_time, s.student_phone_no, m.machine_type, m.machine_no
+            from appointments a
+            join students s on s.student_id = a.student_id
+            join machines m on m.machine_id = a.machine_id
+            where a.status = 'active' and a.whatsapp_hatirlatma_at is null and s.whatsapp_onay_at is not null
+              and a.start_time > ? and a.start_time <= ?
+              and a.created_at <= datetime(a.start_time, ?)
+            order by a.start_time
+        """, (simdi_m, son_m, fark)).fetchall()
+        conn.executemany("update appointments set whatsapp_hatirlatma_at = ? where appointment_id = ?",
+                         [(simdi_m, r["appointment_id"]) for r in satirlar])
+    return satirlar

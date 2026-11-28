@@ -103,6 +103,10 @@ def kurutma_onerisi_olur_mu(camasir_bitisi, simdi):
             and camasir_bitisi.date() <= son_rezervasyon_gunu(simdi))
 
 
+# WhatsApp hatırlatması randevudan bu kadar önce gider; randevu bundan daha kısa süre önce alındıysa gitmez
+WHATSAPP_HATIRLATMA_ONCESI = timedelta(hours=1)
+
+
 # ---- Çalışan çamaşır ----
 
 # Biten çamaşır bu süre boyunca ana ekranda "hazır" olarak gösterilir (makineden alınması hatırlatılır)

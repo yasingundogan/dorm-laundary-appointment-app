@@ -11,6 +11,7 @@ from werkzeug.security import generate_password_hash
 
 import db
 import kurallar
+import whatsapp
 import zaman
 
 
@@ -160,3 +161,20 @@ def hesap_sil(student_id, sifre):
             db.sirayi_bilgilendir(appointment_id, conn)
         fotolar = db.ogrenci_anonimlestir(student_id, kullanilamaz_hash, conn)
     return None, fotolar
+
+
+GUN_ADLARI = ["Pazartesi", "Salı", "Çarşamba", "Perşembe", "Cuma", "Cumartesi", "Pazar"]
+
+
+def whatsapp_hatirlatmalari_gonder():
+    """Zamanı gelen randevu hatırlatmalarını WhatsApp'tan gönderir. Görev adresi (dış zamanlayıcı) çağırır.
+    Gönderilemeyen tekrar denenmez: geç gelen hatırlatmanın anlamı yok."""
+    sonuc = {"gonderilen": 0, "hata": 0}
+    for r in db.hatirlatilacaklari_al(zaman.simdi(), kurallar.WHATSAPP_HATIRLATMA_ONCESI):
+        bas = zaman.oku(r["start_time"])
+        makine = f"{'Kurutma' if r['machine_type'] == 'dryer' else 'Çamaşır'} makinesi {r['machine_no']}"
+        # Şablonda iki değişken: zaman ("26.11 Perşembe 14:00") ve makine. Meta, kısa metinde çok değişkeni reddediyor.
+        degiskenler = [f"{bas:%d.%m} {GUN_ADLARI[bas.weekday()]} {bas:%H:%M}", makine]
+        tamam = whatsapp.sablon_gonder(r["student_phone_no"], "randevu_hatirlatma", degiskenler)
+        sonuc["gonderilen" if tamam else "hata"] += 1
+    return sonuc

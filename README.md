@@ -124,6 +124,24 @@ python migrations.py --sifirdan # dev only: delete the database and rebuild it (
 
 To change the schema, add the next numbered file (e.g. `002_student_role.sql`). **Never edit a migration that has already been applied**; it has already run on other machines. Each migration runs in a single transaction: if any statement fails, none of it is applied.
 
+## WhatsApp Reminders
+
+Students who turn on **"Randevu hatırlatmalarını WhatsApp'tan al"** on the profile edit page get one WhatsApp message 1 hour before each appointment (not for appointments booked less than 1 hour before they start, and not for cancelled ones). Messages go through Meta's WhatsApp Cloud API using the approved template `randevu_hatirlatma`; no extra Python package is needed (`whatsapp.py`).
+
+1. **Template.** In Meta's WhatsApp Manager create a template named `randevu_hatirlatma`, category *Utility*, language *Turkish*, body:
+   ```
+   Merhaba 👋 Yurt çamaşırhanesindeki randevunu hatırlatmak istedik.
+
+   🗓️ Randevu zamanı: {{1}}
+   🧺 Makine: {{2}}
+
+   Lütfen zamanında gel ⏰ Gelemeyeceksen randevunu uygulamadan iptal ederek yerini başka bir öğrenciye bırakabilirsin 🙏
+   ```
+   (sample values: `26.11 Perşembe 14:00`, `Çamaşır makinesi 2`). Meta rejects templates with too many variables for their length, so keep the fixed text. Messages fail until it is approved.
+2. **Environment variables** (e.g. in the PythonAnywhere WSGI file, never in the repo): `WA_TOKEN` (access token), `WA_PHONE_ID` (the *Phone number ID*, not the WhatsApp Business Account ID) and `CRON_KEY` (a long random string, e.g. `python -c "import secrets; print(secrets.token_urlsafe(32))"`).
+3. **Scheduler.** Have an external cron service (e.g. cron-job.org) send `POST https://<your-site>/gorev/hatirlatmalar` with the header `X-Cron-Key: <CRON_KEY>` every 5 minutes. The response is `{"gonderilen": n, "hata": m}`; failures are logged and not retried. Without a valid `CRON_KEY` the address returns 404.
+4. **Limits.** Meta's test number only delivers to up to 5 verified recipient numbers. Real students need a real business number, a permanent (system user) token and per-message billing. PythonAnywhere free accounts can only reach allowlisted sites; check that `graph.facebook.com` is reachable from a PythonAnywhere console before relying on it.
+
 ## Tests and CI
 
 ```bash
