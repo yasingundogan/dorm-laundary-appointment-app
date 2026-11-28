@@ -5,9 +5,13 @@ Böylece kurallar sunucu çalıştırmadan test edilir; web sayfası, görevli p
 aynı kuralları kullanır. Veritabanı gerektiren adımlar (haftalık hak, çakışma) servis.py'dedir.
 """
 import re
-from datetime import timedelta
+from datetime import datetime, timedelta
 
-HAFTALIK_CAMASIR_HAKKI = 2
+# Haftalık randevu hakkı, makine tipine göre (pazartesi-pazar). İptal edilenler sayılmaz, gelinmeyenler sayılır.
+HAFTALIK_HAK = {"washer": 2, "dryer": 2}
+
+# Check-in: randevu başladıktan sonra bu süre içinde "Başladım"a basılmazsa randevu "gelinmedi" olur, makine boşalır
+CHECKIN_SURESI = timedelta(minutes=15)
 
 # Randevu süreleri (saat). Tek kaynak: Python bunları kullanır, randevunun bitişi (end_time) bunlarla
 # hesaplanıp veritabanına yazılır, sayfadaki JavaScript de aynı tabloyu sunucudan alır.
@@ -74,6 +78,8 @@ def randevu_hatasi(makine, ogrenci_camasirhanesi, baslangic, program, simdi):
         return "Bu makine senin çamaşırhanende değil."
     if baslangic < simdi:
         return "Geçmiş bir saate randevu alınamaz."
+    if baslangic.minute or baslangic.second:
+        return "Randevular tam saatte başlar."
     son_gun = son_rezervasyon_gunu(simdi)
     if baslangic.date() > son_gun:
         return f"En fazla {son_gun:%d.%m.%Y} tarihine kadar randevu alınabilir."
@@ -95,6 +101,14 @@ def randevu_hatasi(makine, ogrenci_camasirhanesi, baslangic, program, simdi):
 def iptal_edilebilir_mi(randevu, simdi):
     """Yalnızca aktif ve henüz başlamamış randevular iptal edilir."""
     return randevu["status"] == "active" and randevu["start_time"] > simdi.strftime("%Y-%m-%d %H:%M:%S")
+
+
+def checkin_acik_mi(randevu, simdi):
+    """'Başladım'a basılabilir mi: aktif, check-in yapılmamış, başlamış ve ilk CHECKIN_SURESI içinde."""
+    if randevu["status"] != "active" or randevu["check_in_at"]:
+        return False
+    baslangic = datetime.strptime(randevu["start_time"], "%Y-%m-%d %H:%M:%S")
+    return baslangic <= simdi < baslangic + CHECKIN_SURESI
 
 
 def kurutma_onerisi_olur_mu(camasir_bitisi, simdi):
@@ -158,6 +172,21 @@ def serit_hesapla(makineler, randevular, gun, simdi, student_id):
     return serit
 
 
+def ilk_bos_saatler(makineler, serit, secili_saat):
+    """Her makine tipi için seçili saatten itibaren randevu alınabilen ilk saat: {"washer": 11, "dryer": None}."""
+    sonuc = {}
+    for tip in ("washer", "dryer"):
+        saatler = [h for m in makineler if m["machine_type"] == tip
+                   for h, d in serit[m["machine_id"]] if d == "uygun" and h >= secili_saat]
+        sonuc[tip] = min(saatler, default=None)
+    return sonuc
+
+
+def bosalma_saati(hucreler, saat):
+    """Dolu makinenin saat'ten sonra boşaldığı ilk saat (arka arkaya randevular atlanır); gün sonuna kadar doluysa None."""
+    return next((h for h, d in hucreler if h > saat and d not in ("dolu", "benim")), None)
+
+
 def beyaz_sigan_saatler(hucreler):
     """Beyaz yıkamanın sığdığı saatler: SURELER["white"] kadar ardışık saat boş olmalı."""
     durumlar = dict(hucreler)
@@ -183,6 +212,15 @@ def ogrenci_alanlarini_dogrula(form, alan_adlari):
     if "phone" in alanlar and not TELEFON_KALIBI.fullmatch(alanlar["phone"]):
         return alanlar, "Telefon numarası 10-15 rakam olmalı (ör. 05551234567)."
     return alanlar, None
+
+
+def sifre_hatasi(sifre, tekrar):
+    """Kayıt, şifre sıfırlama ve şifre değiştirmede ortak kural. Hata mesajı ya da None."""
+    if sifre != tekrar:
+        return "Şifreler eşleşmiyor."
+    if len(sifre) < 8:
+        return "Şifre 8 karakterden az olamaz."
+    return None
 
 
 def foto_uzantisi(veri):

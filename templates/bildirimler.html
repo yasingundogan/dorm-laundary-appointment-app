@@ -15,6 +15,7 @@
     .ikon svg { width: 20px; height: 20px; }
     .ikon.bitti { background: var(--calisiyor-acik); color: var(--calisiyor); }
     .ikon.sira { background: var(--kurutma-acik); color: var(--kurutma); }
+    .ikon.iptal { background: var(--arizali-acik); color: var(--arizali); }
     .metin { flex: 1; min-width: 0; }
     .tarih { font-size: 12px; color: var(--soluk); margin-top: 3px; }
     .metin a { font-weight: 600; color: var(--marka); font-size: 14px; }
@@ -27,7 +28,7 @@
   <a href="{{ url_for('randevu.makine') }}" class="geri" id="geri"><span aria-hidden="true">←</span> Geri</a>
   <h1>Bildirimler</h1>
   {% if bildirimler %}
-    {% set basliklar = {"hatirlatma": "Hatırlatma", "bitti": "Çamaşırın hazır", "sira": "Sıradaki yer boşaldı"} %}
+    {% set basliklar = {"hatirlatma": "Hatırlatma", "bitti": "Çamaşırın hazır", "sira": "Sıradaki yer boşaldı", "iptal": "Randevun iptal edildi"} %}
     <ul>
       {% for b in bildirimler %}
         <li class="{{ 'yeni' if not b['read_at'] }}">
@@ -36,7 +37,7 @@
             <strong>{{ basliklar[b["kind"]] }}</strong>{% if not b["read_at"] %} <span class="tarih">· Yeni</span>{% endif %}
             <div>{{ b["message"] }}</div>
             <div class="tarih">{{ b["created_at"][8:10] }}.{{ b["created_at"][5:7] }} {{ b["created_at"][11:16] }}</div>
-            {% if b["link"] %}<a href="{{ b['link'] }}">{{ "Makineye git →" if b["kind"] == "sira" else "Randevularım →" }}</a>{% endif %}
+            {% if b["link"] %}<a href="{{ b['link'] }}">{{ "Makineye git →" if b["link"].startswith("/makineler") else "Randevularım →" }}</a>{% endif %}
           </div>
         </li>
       {% endfor %}

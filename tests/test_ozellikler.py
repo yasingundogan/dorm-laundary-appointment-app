@@ -127,7 +127,9 @@ def test_camasir_randevusundan_sonra_kurutma_onerilir(ortam):
         "machine_id": ortam["washer"], "start_time": ts(yarin(10)), "program": "white"})
     html = res.get_data(as_text=True)
     assert "Randevun alındı." in html
-    assert "Kurutma makinesi seç" in html and "saat=11" in html and "#kurutma" in html
+    assert 'id="kurutma-oneri"' in html and "Kurutmayı da ayıralım mı?" in html   # pencere, bant değil
+    assert 'id="oneri-evet"' in html and "saat=11" in html and "#kurutma" in html and 'id="oneri-hayir"' in html
+    assert 'class="mesaj oneri"' not in html
 
 
 def test_kapanisa_yetismeyecek_kurutma_onerilmez(ortam):
@@ -135,7 +137,7 @@ def test_kapanisa_yetismeyecek_kurutma_onerilmez(ortam):
     res = ortam["client"].post("/randevu", follow_redirects=True, data={
         "machine_id": ortam["washer"], "start_time": ts(yarin(kapanis - 1)), "program": "colored"})
     html = res.get_data(as_text=True)
-    assert "Randevun alındı." in html and "Kurutma makinesi seç" not in html
+    assert "Randevun alındı." in html and 'id="kurutma-oneri"' not in html
 
 
 # ---- 10. Profil düzenleme ----
@@ -194,7 +196,7 @@ def test_bos_saatte_beyaz_secenegi_acik(ortam):
     # 11:00 dolu: 10:00'da beyaz da olur (1 saat, 10-11)
     randevu_ekle(ortam["db"], ortam["a"], ortam["washer"], yarin(11), "colored")
     html = ortam["client"].get(f"/makineler?gun={yarin(10):%Y-%m-%d}&saat=10").get_data(as_text=True)
-    assert 'data-saat="10"\n                          data-beyaz="1"' in html
+    assert 'data-beyaz="1"' in html and 'class="serit"' not in html   # saat şeridi kaldırıldı
 
 
 # ---- Çamaşır durum penceresi (ana ekranın altı) ----
@@ -298,3 +300,11 @@ def test_hesap_silinince_kisisel_veri_kalmaz(ortam, tmp_path, monkeypatch):
     assert c.get("/profil").status_code == 302                                       # eski bilgilerle girilemez
     kayit_ve_giris(app.test_client(), "a@test.co", "05550000001")                    # aynı bilgilerle yeniden kayıt olunur
     assert db.execute("SELECT COUNT(*) FROM students WHERE student_mail = 'a@test.co'").fetchone()[0] == 1
+
+
+def test_takvimde_gelecek_hafta_ayri_renkte(ortam):
+    # Sabit an Çarşamba 25.11: 25-29.11 bu hafta, 30.11 pazartesiden itibaren gelecek hafta
+    html = ortam["client"].get("/makineler").get_data(as_text=True)
+    assert 'class="gun" href="/makineler?gun=2026-11-29' in html
+    assert 'class="gun sonraki-hafta hafta-basi" href="/makineler?gun=2026-11-30' in html
+    assert 'class="gun sonraki-hafta" href="/makineler?gun=2026-12-01' in html

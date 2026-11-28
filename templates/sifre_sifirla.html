@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% from "_form_alanlari.html" import sifre_alani %}
+{% block baslik %}Yeni Şifre{% endblock %}
+{% block govde_sinifi %}fotograf-sayfa{% endblock %}
+{% block ust %}<a href="{{ url_for('auth.giris') }}" class="ust-dugme">Giriş yap</a>{% endblock %}
+
+{% block stil %}
+{% include "_fotograf_stil.html" %}
+{% endblock %}
+
+{% block icerik %}
+<main class="sahne">
+  {% include "_fotograf_resim.html" %}
+
+  <section class="tanitim">
+    <p class="ust-etiket">DormLaundary · Yurt çamaşırhanesi</p>
+    <h1>Yeni şifreni belirle.</h1>
+    <p class="metin">Şifren değişince diğer cihazlardaki oturumların da kapanır.</p>
+  </section>
+
+  <section class="kart" aria-labelledby="sifre-baslik">
+    <h2 id="sifre-baslik">Yeni şifre</h2>
+    <form method="post" data-gonderiliyor="Kaydediliyor…">
+      <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+      <div aria-live="polite">{% if hata %}<p class="hata" role="alert">{{ hata }}</p>{% endif %}</div>
+      {{ sifre_alani("password", "password", "Yeni şifre", "new-password", "En az 8 karakter", odak=True) }}
+      {{ sifre_alani("confirm_password", "confirm_password", "Yeni şifre tekrar", "new-password") }}
+      <button class="gonder" type="submit">Şifremi değiştir</button>
+    </form>
+  </section>
+</main>
+{% endblock %}
+
+{% block script %}
+{% include "_fotograf_js.html" %}
+{% endblock %}

@@ -97,6 +97,8 @@ def uygula(db_yolu=None, sessiz=False):
             uygulanan.append(yol.name)
             if not sessiz:
                 print(f"Uygulandı: {yol.name}")
+        # WAL: okumalar yazma kilidini beklemez. Ayar veritabanı dosyasında kalıcıdır; işlem dışında verilmeli.
+        conn.execute("pragma journal_mode = wal")
         return uygulanan
     finally:
         conn.close()

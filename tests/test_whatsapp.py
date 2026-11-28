@@ -39,9 +39,10 @@ def ortam(client, test_db, monkeypatch):
 def randevu(o, ogrenci, baslangic, olusturma=None, status="active"):
     olusturma = olusturma or baslangic - timedelta(days=1)
     rid = o["db"].execute(
-        "INSERT INTO appointments (student_id, machine_id, start_time, end_time, program, status, created_at)"
-        " VALUES (?, ?, ?, ?, 'colored', ?, ?)",
-        (ogrenci, o["w"], zaman.metin(baslangic), zaman.metin(baslangic + timedelta(hours=1)), status, zaman.metin(olusturma))
+        "INSERT INTO appointments (student_id, machine_id, start_time, end_time, program, status, created_at, check_in_at)"
+        " VALUES (?, ?, ?, ?, 'colored', ?, ?, ?)",
+        (ogrenci, o["w"], zaman.metin(baslangic), zaman.metin(baslangic + timedelta(hours=1)), status, zaman.metin(olusturma),
+         zaman.metin(baslangic))
     ).lastrowid
     o["db"].commit()
     return rid

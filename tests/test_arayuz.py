@@ -36,14 +36,17 @@ def test_makine_numarasinin_yaninda_harf_yok_ve_tip_sembolu_hep_gorunur(client, 
 def test_ust_panel_yazili_baglantilar_ve_adda_r_yok(client, test_db):
     kayit(client, "d@test.co", "05550000001")
     html = client.get("/kayip-esya").get_data(as_text=True)
-    assert ">Kayıp eşya</a>" in html and "Bildirimler" in html
-    assert 'class="ust-link"\n           aria-current="page">Kayıp eşya' in html  # bulunulan sayfa işaretli
+    assert ">Kayıp eşya</span></a>" in html and "Bildirimler" in html
+    assert 'aria-current="page"><span class="ust-emoji" aria-hidden="true">🧦</span><span class="ust-yazi">Kayıp eşya' in html  # bulunulan sayfa işaretli
     assert '<span class="brand-ad">DormLaundary App</span>' in html and "tescil" not in html
 
 
 def test_arayuzde_emoji_yok():
+    """Emoji yalnızca üst çubuktaki iki bağlantıda var (kullanıcı isteği); başka yere eklenen emoji yakalanır."""
+    izinli = {("templates/base.html", "🔔"), ("templates/base.html", "🧦")}
     dosyalar = glob.glob("templates/*.html") + glob.glob("web/*.py") + ["servis.py", "db.py", "kurallar.py"]
-    bulunan = [f"{p}:{n}" for p in dosyalar for n, satir in enumerate(open(p, encoding="utf-8"), 1) if EMOJI.search(satir)]
+    bulunan = [f"{p}:{n}:{e}" for p in dosyalar for n, satir in enumerate(open(p, encoding="utf-8"), 1)
+               for e in EMOJI.findall(satir) if (p, e) not in izinli]
     assert bulunan == []
 
 

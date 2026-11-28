@@ -41,6 +41,13 @@
 
     .ust { display: flex; align-items: center; gap: 10px; font-size: 14px; color: var(--soluk); }
     .ust a { color: var(--yazi); font: inherit; font-weight: 600; }
+    /* Giriş yapılmışken öğeler logonun sağındaki alana eşit aralıkla yayılır; son öğe sağ kenara yaslanır */
+    .ust-dagit { flex: 1; justify-content: space-between; margin-left: clamp(16px, 8vw, 160px); }
+    .ust-link { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
+    .ust-emoji { font-size: 15px; line-height: 1; }
+    /* Dar telefonda yalnızca emoji kalır; yazı ekran okuyucu için okunmaya devam eder */
+    @media (max-width: 420px) { .ust-yazi { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+                                .ust-emoji { font-size: 20px; } }
     /* Çıkış: ikonlu hap düğme, ne yaptığı açık */
     .cikis { margin: 0; }
     .cikis button { display: inline-flex; align-items: center; gap: 6px; height: 36px; padding: 0 14px;
@@ -80,11 +87,6 @@
     .profil-link:hover, .profil-link[aria-current] { color: var(--yazi) !important; }
     .mesajlar { max-width: 720px; margin: 16px auto 0; padding: 0 16px; }
     .mesaj { padding: 10px 14px; border-radius: 12px; margin: 0 0 16px; font-size: 14px; }
-    .mesaj.oneri { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px;
-                   background: var(--kurutma-acik); color: var(--yazi); }
-    .mesaj.oneri svg { width: 22px; height: 22px; color: var(--kurutma); flex: none; }
-    .mesaj.oneri span { flex: 1; min-width: 180px; }
-    .mesaj.oneri a { color: var(--kurutma); font-weight: 700; }
     .mesaj.basarili { background: var(--calisiyor-acik); color: var(--calisiyor); }
     .mesaj.hata { background: var(--arizali-acik); color: var(--arizali); }
   </style>
@@ -94,20 +96,24 @@
 {% include "_ikonlar.html" %}
 {% from "_avatar.html" import avatar %}
 <header class="topbar">
-  {# Logo (static/img/logo.svg): makine kartlarıyla aynı çizgi dili; ana ekrana (makineler) döner #}
+  {# Logo (static/img/logo.svg): D monogramı, içi suyla dolu makine kapağı; ana ekrana (makineler) döner #}
   <a class="brand" href="{{ url_for('randevu.makine') }}" aria-label="DormLaundary App, ana ekran">
     <img class="logo" src="{{ url_for('static', filename='img/logo.svg') }}" alt="" width="36" height="36">
     <span class="brand-ad">DormLaundary App</span>
   </a>
-  <nav class="ust" aria-label="Hesap">
+  <nav class="ust{% if session.student_id %} ust-dagit{% endif %}" aria-label="Hesap">
     {% block ust %}
       {% if session.student_id %}
         <a href="{{ url_for('bildirim.bildirimler') }}" class="ust-link"
            {% if request.endpoint == 'bildirim.bildirimler' %}aria-current="page"{% endif %}>
-          Bildirimler{% if okunmamis_bildirim %}<span class="rozet-sayi"><span class="sr">, okunmamış: </span>{{ okunmamis_bildirim if okunmamis_bildirim < 10 else "9+" }}</span>{% endif %}
+          <span class="ust-emoji" aria-hidden="true">🔔</span><span class="ust-yazi">Bildirimler</span>{% if okunmamis_bildirim %}<span class="rozet-sayi"><span class="sr">, okunmamış: </span>{{ okunmamis_bildirim if okunmamis_bildirim < 10 else "9+" }}</span>{% endif %}
         </a>
+        {% if session.gorevli %}
+        <a href="{{ url_for('gorevli.panel') }}" class="ust-link"
+           {% if request.endpoint and request.endpoint.startswith('gorevli.') %}aria-current="page"{% endif %}><span class="ust-yazi">Görevli</span></a>
+        {% endif %}
         <a href="{{ url_for('yurt.kayip_esya') }}" class="ust-link"
-           {% if request.endpoint == 'yurt.kayip_esya' %}aria-current="page"{% endif %}>Kayıp eşya</a>
+           {% if request.endpoint == 'yurt.kayip_esya' %}aria-current="page"{% endif %}><span class="ust-emoji" aria-hidden="true">🧦</span><span class="ust-yazi">Kayıp eşya</span></a>
         <a href="{{ url_for('profil.profil') }}" class="profil-link" title="Profilim ve randevularım"
            {% if request.endpoint and request.endpoint.startswith('profil.') %}aria-current="page"{% endif %}>
           {{ avatar() }}
@@ -125,13 +131,7 @@
   {% if mesajlar %}
   <div class="mesajlar" role="status">
     {% for tur, mesaj in mesajlar %}
-      {% if tur == "oneri" %}
-        <div class="mesaj oneri">
-          <svg aria-hidden="true"><use href="#ikon-dryer"/></svg>
-          <span>Çamaşırın {{ mesaj.saat }}'de bitiyor. Kurutmayı da şimdi ayırmak ister misin?</span>
-          <a href="{{ mesaj.url }}">Kurutma makinesi seç →</a>
-        </div>
-      {% else %}
+      {% if tur != "oneri" %}{# öneri makineler sayfasında pencere olarak açılır #}
         <div class="mesaj {{ tur }}">{{ mesaj }}</div>
       {% endif %}
     {% endfor %}

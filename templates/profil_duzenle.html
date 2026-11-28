@@ -8,7 +8,8 @@
     .alan.tam, .dugmeler, form.kart > .mesaj { grid-column: 1 / -1; }
     .secim { display: flex; align-items: center; gap: 8px; font-weight: 600; cursor: pointer; }
     .alan .secim input { width: 18px; height: 18px; margin: 0; accent-color: var(--marka); }
-    .tehlike { margin-top: 40px; }
+    .tehlike, .sifre-bolum { margin-top: 40px; }
+    .sifre-bolum h2 { font-size: 18px; margin-bottom: 6px; }
     .tehlike h2 { font-size: 18px; color: var(--arizali); margin-bottom: 6px; }
     .tehlike form.kart { border-color: var(--arizali-acik); }
     main.uygulama .tehlike button.sil { background: var(--arizali); color: #fff; border-color: var(--arizali); }
@@ -38,7 +39,8 @@
           <option value="{{ c['laundry_room_id'] }}" {% if c['laundry_room_id'] | string == secili %}selected{% endif %}>{{ c["dorm_name"] }} · {{ c["block_name"] }}</option>
         {% endfor %}
       </select>
-      <span class="ipucu" id="camasirhane-ipucu">Blok değiştirdiysen güncelle: makineler sayfasında yeni bloğunun çamaşırhanesini görürsün.</span></div>
+      <span class="ipucu" id="camasirhane-ipucu">Blok değiştirdiysen güncelle: makineler sayfasında yeni bloğunun çamaşırhanesini görürsün.
+        Eski çamaşırhanendeki başlamamış randevuların iptal edilir.</span></div>
     {% endif %}
     <div class="alan"><label for="oda">Oda numarası</label>
       <input id="oda" name="room" required value="{{ f.get('room', ogrenci['room_no']) }}"></div>
@@ -56,6 +58,22 @@
       <button type="submit">Kaydet</button>
     </div>
   </form>
+
+  <section class="sifre-bolum" id="sifre" aria-labelledby="sifre-baslik">
+    <h2 id="sifre-baslik">Şifre değiştir</h2>
+    <p class="aciklama">Şifren değişince diğer cihazlardaki oturumların kapanır.</p>
+    <form method="post" action="{{ url_for('profil.sifre_degistir') }}" class="kart">
+      <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+      <div class="alan tam"><label for="mevcut-sifre">Mevcut şifren</label>
+        <input id="mevcut-sifre" name="current_password" type="password" autocomplete="current-password" required></div>
+      <div class="alan"><label for="yeni-sifre">Yeni şifre</label>
+        <input id="yeni-sifre" name="password" type="password" autocomplete="new-password" minlength="8" required
+               placeholder="En az 8 karakter"></div>
+      <div class="alan"><label for="yeni-sifre-tekrar">Yeni şifre tekrar</label>
+        <input id="yeni-sifre-tekrar" name="confirm_password" type="password" autocomplete="new-password" minlength="8" required></div>
+      <div class="dugmeler"><button type="submit">Şifremi değiştir</button></div>
+    </form>
+  </section>
 
   <section class="tehlike" id="hesap-sil" aria-labelledby="hesap-sil-baslik">
     <h2 id="hesap-sil-baslik">Hesabı sil</h2>

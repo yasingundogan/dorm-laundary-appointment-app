@@ -1,4 +1,9 @@
+from datetime import timedelta
+
 import pytest
+
+import zaman
+from conftest import SABIT_AN
 
 
 def valid_form(**overrides):
@@ -41,15 +46,20 @@ def test_a2_password_is_hashed(client, test_db):
     assert student["student_password_hash"] != "strongpassword1"
 
 
-def test_a3_duplicate_email(client, registered_student):
+def test_a3_duplicate_email(client, registered_student, test_db, eposta_kutusu, monkeypatch):
+    """Kayıtlı e-posta sayfada belli edilmez: yeni kayıtla aynı yanıt; adresin sahibine "zaten hesabın var" gider."""
+    eposta_kutusu.clear()
+    monkeypatch.setattr(zaman, "simdi", lambda: SABIT_AN + timedelta(minutes=2))  # aynı adrese dakikada en fazla bir e-posta
     res = client.post(
         "/kayit",
         data=valid_form(email=registered_student["email"], phone="05000000000"),
+        follow_redirects=True,
     )
     html = res.get_data(as_text=True)
-    assert res.status_code == 200
-    assert "Bu e-posta veya telefon numarası zaten kayıtlı" in html
-    assert registered_student["email"] in html
+    assert "Doğrulama bağlantısını" in html and "zaten" not in html
+    assert test_db.execute("SELECT COUNT(*) FROM students").fetchone()[0] == 1
+    assert [(alici, konu) for alici, konu, _ in eposta_kutusu] == [
+        (registered_student["email"], "DormLaundary: zaten bir hesabın var")]
 
 
 def test_a4_duplicate_phone(client, registered_student):
@@ -60,9 +70,7 @@ def test_a4_duplicate_phone(client, registered_student):
         ),
     )
     assert res.status_code == 200
-    assert "Bu e-posta veya telefon numarası zaten kayıtlı" in res.get_data(
-        as_text=True
-    )
+    assert "Bu telefon numarası başka bir hesapta kayıtlı." in res.get_data(as_text=True)
 
 
 def test_a5_short_password(client):

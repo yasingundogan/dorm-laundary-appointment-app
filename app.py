@@ -11,10 +11,12 @@ import hmac
 import os
 import secrets
 
+import click
 from flask import Flask, abort, request, session
 
 import db
-from web import auth, bildirim, profil, randevu, yurt
+import servis
+from web import auth, bildirim, gorevli, profil, randevu, yurt
 
 app = Flask(__name__)
 # Ortam değişkeni yoksa her açılışta rastgele anahtar üretilir (sunucu yeniden başlayınca oturumlar kapanır).
@@ -25,9 +27,20 @@ app.config["UPLOAD_DIR"] = os.environ.get("UPLOAD_DIR", "uploads")
 app.config["MAX_CONTENT_LENGTH"] = 6 * 1024 * 1024  # istek sınırı; fotoğraf en fazla 5 MB
 # Deneme modu (ör. /makineler?demo=washer): yalnızca geliştirmede. Yayında FLASK_DEBUG/DEMO verilmez, kapalı kalır.
 app.config["DEMO_ACIK"] = os.environ.get("FLASK_DEBUG") == "1" or os.environ.get("DEMO") == "1"
+# Oturum çerezi başka sitelerden gelen isteklerle gönderilmez. Yayında (SECRET_KEY verilmişken) yalnızca HTTPS'te gider.
+app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
+app.config["SESSION_COOKIE_SECURE"] = bool(os.environ.get("SECRET_KEY"))
 
-for blueprint in (auth.bp, randevu.bp, profil.bp, bildirim.bp, yurt.bp):
+for blueprint in (auth.bp, randevu.bp, profil.bp, bildirim.bp, yurt.bp, gorevli.bp):
     app.register_blueprint(blueprint)
+
+
+# ---- Oturum geçerliliği: şifre değişince ya da hesap silinince diğer cihazlardaki oturumlar kapanır ----
+@app.before_request
+def oturum_kontrol():
+    if session.get("student_id") and request.endpoint != "static":
+        if db.oturum_surumu(session["student_id"]) != session.get("surum"):
+            session.clear()
 
 
 # ---- CSRF koruması: her POST formu oturumdaki gizli anahtarı geri göndermek zorunda ----
@@ -49,12 +62,12 @@ def csrf_alani():
     return {"csrf_token": csrf_token}
 
 
-# ---- Bildirimler: her sayfada zamanı gelen hatırlatmalar üretilir, üst çubukta okunmamış sayısı gösterilir ----
-# shortcut: bildirimler sayfa açılınca üretilir; push/e-posta bildirimine geçince zamanlanmış göreve taşınmalı
+# ---- Periyodik işler (gelmeyenler, tamamlananlar, bildirimler): dış zamanlayıcı da çalıştırır; o yoksa ya da
+# gecikirse sayfa açılışları dakikada en fazla bir kez çalıştırır ----
 @app.before_request
-def bildirim_uret():
-    if request.method == "GET" and session.get("student_id") and request.endpoint != "static":
-        db.bildirimleri_uret(session["student_id"])
+def periyodik():
+    if request.method == "GET" and request.endpoint != "static":
+        servis.periyodik_isler_gerekirse()
 
 
 @app.context_processor
@@ -62,6 +75,15 @@ def bildirim_sayisi():
     if not session.get("student_id"):
         return {}
     return {"okunmamis_bildirim": db.okunmamis_bildirim_sayisi(session["student_id"])}
+
+
+@app.cli.command("gorevli-yap")
+@click.argument("email")
+def gorevli_yap(email):
+    """Kayıtlı bir hesabı yurt görevlisi yapar:  flask --app app gorevli-yap ornek@universite.edu.tr"""
+    if not db.gorevli_yap(email):
+        raise click.ClickException(f"{email} ile kayıtlı hesap yok.")
+    click.echo(f"{email} artık görevli. Bir sonraki girişte Görevli paneli görünür.")
 
 
 if __name__ == "__main__":

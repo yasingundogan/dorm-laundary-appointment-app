@@ -51,6 +51,38 @@ def islem():
         conn.close()
 
 
+def gelmeyenleri_isaretle(simdi, checkin_suresi):
+    """Check-in süresi geçmiş ve "Başladım"a basılmamış aktif randevular no_show olur. Kalan saatleri
+    (ör. 2 saatlik kurutmanın ikinci saati) sırada bekleyenlere ve öğrenciye bildirim gider. İşaretlenen sayıyı döner."""
+    with islem() as conn:
+        randevular = conn.execute(f"""
+            select a.appointment_id, a.student_id, a.start_time, {_MAKINE_ADI} as makine
+            from appointments a join machines m on m.machine_id = a.machine_id
+            where a.status = 'active' and a.check_in_at is null and a.start_time <= ?
+        """, (zaman.metin(simdi - checkin_suresi),)).fetchall()
+        for r in randevular:
+            conn.execute("update appointments set status = 'no_show' where appointment_id = ?", (r["appointment_id"],))
+            sirayi_bilgilendir(r["appointment_id"], conn)
+            bildirim_ekle(r["student_id"], "iptal",
+                          f"{r['makine']}: {r['start_time'][11:16]} randevunda 'Başladım'a basılmadığı için yerin boşaltıldı."
+                          " Bu randevu haftalık hakkından düşüldü.", "/profil", conn, r["appointment_id"])
+    return len(randevular)
+
+
+def checkin_yap(appointment_id, conn):
+    conn.execute("update appointments set check_in_at = ? where appointment_id = ?", (zaman.simdi_metin(), appointment_id))
+
+
+def eski_siralari_sil(simdi):
+    """Saati geçmiş bekleme listesi kayıtları artık işe yaramaz."""
+    conn = baglanti_al()
+    try:
+        conn.execute("delete from waitlist where start_time <= ?", (zaman.metin(simdi),))
+        conn.commit()
+    finally:
+        conn.close()
+
+
 def gecmis_randevulari_tamamla():
     """Süresi dolmuş aktif randevuları 'completed' yapar. Gelmeme (no_show) görevli tarafından işaretlenir."""
     conn = baglanti_al()
@@ -99,23 +131,74 @@ def ogrenci_ekle(ad, soyad, telefon, email, oda, sifre, laundry_room_id=1):
     finally:
         conn.close()
 
-def ogrenci_dogrula(email, sifre):
-    conn = baglanti_al()
-    ogrenci = conn.execute(
-        "select * from students where lower(student_mail) = ?",  # eski karışık harfli kayıtlar da bulunsun
-        (email, )
-    ).fetchone()
-    conn.close()
+def ogrenci_bul(email):
+    with _baglanti() as conn:
+        return conn.execute(
+            "select * from students where lower(student_mail) = ?",  # eski karışık harfli kayıtlar da bulunsun
+            (email, )
+        ).fetchone()
 
+
+def ogrenci_dogrula(email, sifre):
+    ogrenci = ogrenci_bul(email)
     if ogrenci is None:
         return None
-
     if check_password_hash(ogrenci["student_password_hash"] , sifre ):
         return ogrenci
     return None
-    
 
-def haftalik_camasir_sayisi(student_id, zaman, conn=None):
+
+def eposta_dogrula(student_id):
+    conn = baglanti_al()
+    try:
+        conn.execute("update students set email_dogrulandi_at = ? where student_id = ? and email_dogrulandi_at is null",
+                     (zaman.simdi_metin(), student_id))
+        conn.commit()
+    finally:
+        conn.close()
+
+
+def sifre_hash(student_id):
+    with _baglanti() as conn:
+        satir = conn.execute("select student_password_hash from students where student_id = ?", (student_id,)).fetchone()
+        return satir[0] if satir else None
+
+
+def sifre_degistir(student_id, sifre):
+    """Şifreyi değiştirir ve oturum sürümünü artırır: başka cihazlardaki oturumlar kapanır.
+    Şifre sıfırlama bağlantısı e-postaya geldiği için e-posta da doğrulanmış sayılır. Yeni oturum sürümünü döner."""
+    conn = baglanti_al()
+    try:
+        conn.execute(
+            "update students set student_password_hash = ?, oturum_surumu = oturum_surumu + 1,"
+            " email_dogrulandi_at = coalesce(email_dogrulandi_at, ?) where student_id = ?",
+            (generate_password_hash(sifre), zaman.simdi_metin(), student_id))
+        conn.commit()
+        return conn.execute("select oturum_surumu from students where student_id = ?", (student_id,)).fetchone()[0]
+    finally:
+        conn.close()
+
+
+def oturum_surumu(student_id):
+    """Oturumun hâlâ geçerli olup olmadığını anlamak için; hesap yoksa None."""
+    with _baglanti() as conn:
+        satir = conn.execute("select oturum_surumu from students where student_id = ?", (student_id,)).fetchone()
+        return satir[0] if satir else None
+
+
+def gorevli_yap(email):
+    """Hesabı yurt görevlisi yapar. Hesap bulunduysa True."""
+    conn = baglanti_al()
+    try:
+        cur = conn.execute("update students set is_staff = 1 where lower(student_mail) = ?", (email.strip().lower(),))
+        conn.commit()
+        return cur.rowcount == 1
+    finally:
+        conn.close()
+
+
+def haftalik_randevu_sayisi(student_id, zaman, machine_type, conn=None):
+    """zaman'ın pazartesi-pazar haftasında öğrencinin bu tip makinedeki iptal edilmemiş randevu sayısı."""
     with _baglanti(conn) as conn:
         sonuc = conn.execute("""
             select count(*)
@@ -123,10 +206,10 @@ def haftalik_camasir_sayisi(student_id, zaman, conn=None):
             join machines m on a.machine_id = m.machine_id
             where a.student_id = ?
               and a.status != 'cancelled'
-              and m.machine_type = 'washer'
+              and m.machine_type = ?
               and a.start_time >= date(?, 'weekday 0', '-6 days')
               and a.start_time <  date(?, 'weekday 0', '+1 days')
-        """, (student_id, zaman , zaman)).fetchone()
+        """, (student_id, machine_type, zaman , zaman)).fetchone()
         return sonuc[0]
 
 def makine_musait_mi(machine_id, baslangic, bitis, conn=None):
@@ -168,7 +251,7 @@ def ogrenci_getir(student_id):
     try:
         return conn.execute(
             "select s.student_name, s.student_surname, s.student_mail, s.student_phone_no, s.room_no, s.laundry_room_id,"
-            " s.whatsapp_onay_at, l.dorm_name, l.block_name"
+            " s.whatsapp_onay_at, s.is_staff, s.email_dogrulandi_at, s.oturum_surumu, l.dorm_name, l.block_name"
             " from students s join laundry_rooms l on l.laundry_room_id = s.laundry_room_id where s.student_id = ?",
             (student_id,)
         ).fetchone()
@@ -180,7 +263,7 @@ def ogrenci_randevulari(student_id):
     conn = baglanti_al()
     try:
         return conn.execute(f"""
-            select a.appointment_id, a.start_time, a.end_time, a.program, a.status, a.cancelled_at,
+            select a.appointment_id, a.start_time, a.end_time, a.program, a.status, a.cancelled_at, a.check_in_at,
                    a.cancelled_at > datetime(a.start_time, '-15 minutes') as son_dakika,  -- başlangıca 15 dk kala ya da sonra iptal
                    m.machine_no, m.machine_type
             from appointments a
@@ -223,7 +306,7 @@ def calisan_randevu(student_id, simdi, en_erken_bitis):
     """Başlamış ve bitişi en_erken_bitis'ten sonra olan en son randevu (çalışan ya da az önce biten)."""
     with _baglanti() as conn:
         return conn.execute("""
-            select a.appointment_id, a.start_time, a.end_time, a.program, m.machine_no, m.machine_type
+            select a.appointment_id, a.start_time, a.end_time, a.program, a.status, a.check_in_at, m.machine_no, m.machine_type
             from appointments a join machines m on a.machine_id = m.machine_id
             where a.student_id = ? and a.status in ('active', 'completed')
               and a.start_time <= ? and a.end_time > ?
@@ -344,18 +427,19 @@ def kayip_esya_kapat(item_id, student_id):
 
 # ---- Bildirimler ----
 
-def bildirim_ekle(student_id, kind, message, link=None, conn=None):
+def bildirim_ekle(student_id, kind, message, link=None, conn=None, appointment_id=None):
     with _baglanti(conn) as c:
         c.execute(
-            "insert into notifications (student_id, kind, message, link, created_at) values (?, ?, ?, ?, ?)",
-            (student_id, kind, message, link, zaman.simdi_metin())
+            "insert or ignore into notifications (student_id, appointment_id, kind, message, link, created_at)"
+            " values (?, ?, ?, ?, ?, ?)",
+            (student_id, appointment_id, kind, message, link, zaman.simdi_metin())
         )
         if conn is None:
             c.commit()
 
 
-def bildirimleri_uret(student_id):
-    """Zamanı gelen hatırlatmaları üretir. (kind, appointment_id) benzersiz olduğu için her biri bir kez oluşur:
+def bildirimleri_uret():
+    """Bütün öğrenciler için zamanı gelen hatırlatmaları üretir. (kind, appointment_id) benzersiz olduğu için her biri bir kez oluşur:
     - hatirlatma: randevu 30 dakika içinde başlıyor
     - bitti: randevu son 24 saatte bitti, çamaşır makinede bekliyor"""
     simdi = zaman.simdi()
@@ -365,21 +449,22 @@ def bildirimleri_uret(student_id):
         conn.execute(f"""
             insert or ignore into notifications (student_id, appointment_id, kind, message, link, created_at)
             select a.student_id, a.appointment_id, 'hatirlatma',
-                   {_MAKINE_ADI} || ': randevun 30 dakika içinde başlıyor (saat ' || strftime('%H:%M', a.start_time) || ').',
+                   {_MAKINE_ADI} || ': randevun 30 dakika içinde başlıyor (saat ' || strftime('%H:%M', a.start_time) || ').'
+                   || ' Makineye gelince uygulamada ''Başladım''a bas; ilk 15 dakikada basmazsan yerin boşalır.',
                    '/profil', ?
             from appointments a join machines m on a.machine_id = m.machine_id
-            where a.student_id = ? and a.status = 'active'
+            where a.status = 'active'
               and a.start_time > ? and a.start_time <= ?
-        """, (an, student_id, an, yarim_saat_sonra))
+        """, (an, an, yarim_saat_sonra))
         conn.execute(f"""
             insert or ignore into notifications (student_id, appointment_id, kind, message, link, created_at)
             select a.student_id, a.appointment_id, 'bitti',
                    {_MAKINE_ADI} || ': çamaşırın hazır, lütfen makineden al.',
                    '/profil', ?
             from appointments a join machines m on a.machine_id = m.machine_id
-            where a.student_id = ? and a.status in ('active', 'completed')
+            where a.status in ('active', 'completed')
               and a.end_time <= ? and a.end_time > ?
-        """, (an, student_id, an, dun))
+        """, (an, an, dun))
         conn.commit()
     finally:
         conn.close()
@@ -473,11 +558,19 @@ def sirayi_bilgilendir(appointment_id, conn):
 
 # ---- Hesap silme ----
 
-def gelecek_randevular(student_id, conn):
+def gelecek_randevular(student_id, conn, laundry_room_id=None):
+    """Öğrencinin başlamamış aktif randevuları; laundry_room_id verilirse yalnızca o çamaşırhanedekiler."""
     return [r[0] for r in conn.execute(
-        "select appointment_id from appointments where student_id = ? and status = 'active' and start_time > ?",
-        (student_id, zaman.simdi_metin())
+        "select a.appointment_id from appointments a join machines m on m.machine_id = a.machine_id"
+        " where a.student_id = ? and a.status = 'active' and a.start_time > ? and (? is null or m.laundry_room_id = ?)",
+        (student_id, zaman.simdi_metin(), laundry_room_id, laundry_room_id)
     )]
+
+
+def siralardan_cik(student_id, laundry_room_id, conn):
+    """Öğrencinin bir çamaşırhanedeki bütün bekleme listesi kayıtlarını siler (çamaşırhane değişince)."""
+    conn.execute("delete from waitlist where student_id = ? and machine_id in"
+                 " (select machine_id from machines where laundry_room_id = ?)", (student_id, laundry_room_id))
 
 
 def ogrenci_anonimlestir(student_id, sifre_hash, conn):
@@ -487,7 +580,8 @@ def ogrenci_anonimlestir(student_id, sifre_hash, conn):
         "select photo_path from fault_reports where student_id = ? and photo_path is not null", (student_id,))]
     conn.execute(
         "update students set student_name = 'Silinmiş', student_surname = 'hesap', student_phone_no = ?,"
-        " student_mail = ?, room_no = '-', student_password_hash = ?, whatsapp_onay_at = null where student_id = ?",
+        " student_mail = ?, room_no = '-', student_password_hash = ?, whatsapp_onay_at = null,"
+        " oturum_surumu = oturum_surumu + 1 where student_id = ?",
         (f"silindi-{student_id}", f"silindi-{student_id}@silindi.invalid", sifre_hash, student_id)
     )
     conn.execute("update fault_reports set photo_path = null where student_id = ?", (student_id,))
@@ -529,3 +623,91 @@ def hatirlatilacaklari_al(simdi, onceden):
         conn.executemany("update appointments set whatsapp_hatirlatma_at = ? where appointment_id = ?",
                          [(simdi_m, r["appointment_id"]) for r in satirlar])
     return satirlar
+
+
+def whatsapp_bildirimlerini_al(simdi, en_eski):
+    """WhatsApp'tan gönderilecek bildirimler: çamaşır bitti, sıradaki yer boşaldı, randevu iptal edildi.
+    Henüz ele alınmamış bütün bildirimler işaretlenir (bir daha dönmez); yalnızca izni açık öğrencinin
+    en_eski'den yeni bildirimleri döner (görev uzun süre çalışmadıysa eski haberler gönderilmez)."""
+    with islem() as conn:
+        satirlar = conn.execute("""
+            select n.notification_id, n.message, s.student_phone_no
+            from notifications n join students s on s.student_id = n.student_id
+            where n.whatsapp_at is null and n.kind in ('bitti', 'sira', 'iptal')
+              and s.whatsapp_onay_at is not null and n.created_at > ?
+            order by n.notification_id
+        """, (zaman.metin(en_eski),)).fetchall()
+        conn.execute("update notifications set whatsapp_at = ? where whatsapp_at is null", (zaman.metin(simdi),))
+    return satirlar
+
+
+# ---- Görevli paneli ----
+
+def acik_arizalar(laundry_room_id):
+    with _baglanti() as conn:
+        return conn.execute(f"""
+            select f.report_id, f.machine_id, f.description, f.photo_path, f.created_at, {_MAKINE_ADI} as makine,
+                   s.student_name || ' ' || s.student_surname as bildiren, s.room_no
+            from fault_reports f
+            join machines m on m.machine_id = f.machine_id
+            join students s on s.student_id = f.student_id
+            where f.status = 'open' and m.laundry_room_id = ?
+            order by f.created_at, f.report_id
+        """, (laundry_room_id,)).fetchall()
+
+
+def ariza_getir(report_id, conn=None):
+    with _baglanti(conn) as conn:
+        return conn.execute("""
+            select f.*, m.laundry_room_id from fault_reports f join machines m on m.machine_id = f.machine_id
+            where f.report_id = ?
+        """, (report_id,)).fetchone()
+
+
+def ariza_reddet(report_id):
+    conn = baglanti_al()
+    try:
+        conn.execute("update fault_reports set status = 'rejected' where report_id = ? and status = 'open'", (report_id,))
+        conn.commit()
+    finally:
+        conn.close()
+
+
+def makineyi_arizali_yap(machine_id, conn):
+    """Makine arızalı olur, açık bildirimleri onaylanır. Başlamamış randevuları iptal edilir ve sahiplerine
+    bildirim gider; makinenin bekleme listesi silinir. İptal edilen randevu sayısını döner."""
+    conn.execute("update machines set out_of_order = 1 where machine_id = ?", (machine_id,))
+    conn.execute("update fault_reports set status = 'confirmed' where machine_id = ? and status = 'open'", (machine_id,))
+    randevular = conn.execute(f"""
+        select a.appointment_id, a.student_id, a.start_time, {_MAKINE_ADI} as makine
+        from appointments a join machines m on m.machine_id = a.machine_id
+        where a.machine_id = ? and a.status = 'active' and a.start_time > ?
+    """, (machine_id, zaman.simdi_metin())).fetchall()
+    for r in randevular:
+        randevu_iptal(r["appointment_id"], conn)
+        saat = f"{r['start_time'][8:10]}.{r['start_time'][5:7]} {r['start_time'][11:16]}"
+        bildirim_ekle(r["student_id"], "iptal",
+                      f"{r['makine']} arızalandı; {saat} randevun iptal edildi. Başka bir makineden yeni randevu alabilirsin.",
+                      f"/makineler?zaman={r['start_time'].replace(' ', '+')}", conn, r["appointment_id"])
+    conn.execute("delete from waitlist where machine_id = ?", (machine_id,))
+    return len(randevular)
+
+
+def makine_onarildi(machine_id):
+    conn = baglanti_al()
+    try:
+        conn.execute("update machines set out_of_order = 0 where machine_id = ?", (machine_id,))
+        conn.commit()
+    finally:
+        conn.close()
+
+
+def siradaki_randevu(student_id, simdi):
+    """Öğrencinin henüz başlamamış en yakın aktif randevusu (makineler sayfasının üstündeki kart); yoksa None."""
+    with _baglanti() as conn:
+        return conn.execute("""
+            select a.appointment_id, a.start_time, a.end_time, a.program, m.machine_type, m.machine_no
+            from appointments a join machines m on a.machine_id = m.machine_id
+            where a.student_id = ? and a.status = 'active' and a.start_time > ?
+            order by a.start_time limit 1
+        """, (student_id, simdi)).fetchone()

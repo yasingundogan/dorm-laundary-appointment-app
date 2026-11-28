@@ -1,0 +1,79 @@
+{% extends "base.html" %}
+{% block baslik %}Görevli Paneli{% endblock %}
+
+{% block stil %}
+{% include "_sayfa_stil.html" %}
+<style>
+    p.camasirhane { color: var(--kurutma); font-size: 12px; font-weight: 800; letter-spacing: .16em; text-transform: uppercase; margin: 0 0 22px; }
+    ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+    li { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; background: var(--kart);
+         border: 1px solid var(--cizgi); border-radius: 12px; padding: 12px 14px; }
+    .detay { flex: 1; min-width: 200px; }
+    .ust-bilgi { font-size: 13px; color: var(--soluk); margin-top: 2px; }
+    .islemler { display: flex; gap: 6px; flex: none; }
+    .islemler form { margin: 0; }
+    main.uygulama .islemler button { font-size: 13px; padding: 6px 12px; }
+    main.uygulama button.tehlikeli { background: var(--arizali); }
+    main.uygulama button.ikincil { background: var(--kart-2); color: var(--yazi); }
+    .rozet { font-size: 12px; font-weight: 650; padding: 3px 9px; border-radius: 999px; }
+    .rozet.ariza { background: var(--arizali-acik); color: var(--arizali); }
+    .rozet.calisiyor { background: var(--calisiyor-acik); color: var(--calisiyor); }
+    .bos-liste { color: var(--soluk); }
+</style>
+{% endblock %}
+
+{% block icerik %}
+<main class="uygulama">
+  <h1>Görevli paneli</h1>
+  <p class="camasirhane">{{ camasirhane_adi }} çamaşırhanesi</p>
+
+  <h2>Açık arıza bildirimleri</h2>
+  {% if arizalar %}
+    <p class="aciklama">Onaylarsan makine arızalı olur; başlamamış randevuları iptal edilir ve sahiplerine bildirim gider.</p>
+    <ul>
+      {% for a in arizalar %}
+        <li>
+          <div class="detay">
+            <strong>{{ a["makine"] }}</strong>
+            <div>{{ a["description"] }}</div>
+            <div class="ust-bilgi">{{ a["bildiren"] }} · Oda {{ a["room_no"] }} ·
+              {{ a["created_at"][8:10] }}.{{ a["created_at"][5:7] }} {{ a["created_at"][11:16] }}
+              {%- if a["photo_path"] %} · <a href="{{ url_for('gorevli.ariza_foto', report_id=a['report_id']) }}" target="_blank" rel="noopener">Fotoğraf</a>{% endif %}</div>
+          </div>
+          <div class="islemler">
+            <form method="post" action="{{ url_for('gorevli.ariza_reddet', report_id=a['report_id']) }}">
+              <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+              <button type="submit" class="ikincil">Reddet</button>
+            </form>
+            <form method="post" action="{{ url_for('gorevli.ariza_onayla', report_id=a['report_id']) }}"
+                  onsubmit="return confirm('{{ a['makine'] }} arızalı işaretlensin mi? Başlamamış randevuları iptal edilecek.')">
+              <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+              <button type="submit" class="tehlikeli">Onayla · arızalı</button>
+            </form>
+          </div>
+        </li>
+      {% endfor %}
+    </ul>
+  {% else %}
+    <p class="bos-liste">Açık arıza bildirimi yok.</p>
+  {% endif %}
+
+  <h2>Makineler</h2>
+  <ul>
+    {% for m in makineler %}
+      <li>
+        <div class="detay"><strong>{{ "Kurutma" if m["machine_type"] == "dryer" else "Çamaşır" }} makinesi {{ m["machine_no"] }}</strong></div>
+        {% if m["out_of_order"] %}
+          <span class="rozet ariza">Arızalı</span>
+          <form method="post" action="{{ url_for('gorevli.makine_onarildi', machine_id=m['machine_id']) }}">
+            <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+            <button type="submit">Onarıldı</button>
+          </form>
+        {% else %}
+          <span class="rozet calisiyor">Çalışıyor</span>
+        {% endif %}
+      </li>
+    {% endfor %}
+  </ul>
+</main>
+{% endblock %}

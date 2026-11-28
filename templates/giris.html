@@ -6,6 +6,11 @@
 
 {% block stil %}
 {% include "_fotograf_stil.html" %}
+<style>
+  .yeniden { margin: 12px 0 0; text-align: center; }
+  .metin-dugme { border: 0; background: none; padding: 4px; font: inherit; font-size: 14px; font-weight: 700;
+                 color: var(--yazi); text-decoration: underline; cursor: pointer; }
+</style>
 {% endblock %}
 
 {% block icerik %}
@@ -32,9 +37,17 @@
       {{ sifre_alani("password", "password", "Şifre", "current-password", odak=(form or {}).get('email')) }}
       <button class="gonder" type="submit">Giriş yap</button>
     </form>
+    {% if dogrulanmamis %}
+      {# Doğrulama e-postası gelmediyse ya da süresi dolduysa yenisi istenir #}
+      <form method="post" action="{{ url_for('auth.dogrulama_gonder') }}" class="yeniden">
+        <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+        <input type="hidden" name="email" value="{{ dogrulanmamis }}">
+        <button type="submit" class="metin-dugme">Doğrulama e-postasını yeniden gönder</button>
+      </form>
+    {% endif %}
     <div class="alt">
       <span>Hesabın yok mu? <a href="{{ url_for('auth.kayit') }}">Kayıt ol</a></span>
-      <span>Giriş yapamıyor musun? Yurt görevlisine başvur.</span>
+      <span>Şifreni mi unuttun? <a href="{{ url_for('auth.sifremi_unuttum') }}">Şifreni sıfırla</a></span>
     </div>
   </section>
 
