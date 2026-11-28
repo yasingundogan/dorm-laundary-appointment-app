@@ -56,6 +56,11 @@ def cikis():
     return redirect(url_for("auth.giris"))
 
 
+@bp.route("/kvkk")
+def kvkk():
+    return render_template("kvkk.html")
+
+
 @bp.route("/kayit", methods=["GET", "POST"])
 def kayit():
     def sayfa(hata=None):
@@ -75,6 +80,8 @@ def kayit():
         hata = "Şifreler eşleşmiyor."
     if hata is None and len(sifre) < 8:
         hata = "Şifre 8 karakterden az olamaz."
+    if hata is None and not form.get("kvkk"):
+        hata = "Kayıt için KVKK Aydınlatma Metni'ni okuduğunu onaylamalısın."
     if hata:
         return sayfa(hata)
 

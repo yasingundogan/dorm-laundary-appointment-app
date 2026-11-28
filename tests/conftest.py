@@ -66,7 +66,7 @@ def registered_student(client):
         "phone": "05551112233",
         "room": "B-204",
         "password": "password123",
-        "confirm_password": "password123",
+        "confirm_password": "password123", "kvkk": "1",
     }
     client.post("/kayit", data=data)
     return data

@@ -6,6 +6,22 @@
 
 {% block stil %}
 {% include "_fotograf_stil.html" %}
+<style>
+  .onay { display: flex; align-items: flex-start; gap: 8px; font-size: 13px; color: var(--soluk); cursor: pointer; }
+  .onay input { width: 18px; height: 18px; margin: 1px 0 0; flex: none; accent-color: var(--marka); }
+  /* Aydınlatma metni penceresi: tek renk (yazı rengi), metin kendi içinde kayar, onay düğmesi en sonda */
+  .kvkk-pencere { width: min(640px, calc(100% - 32px)); max-height: min(85vh, 800px); padding: 0; border: 1px solid var(--cizgi);
+                  border-radius: 20px; background: var(--kart); color: var(--yazi); box-shadow: var(--golge); }
+  .kvkk-pencere[open] { display: flex; flex-direction: column; }
+  .kvkk-pencere::backdrop { background: rgb(10 12 24 / .5); }
+  .kvkk-ust { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 16px 20px;
+              border-bottom: 1px solid var(--cizgi); }
+  .kvkk-ust h2 { margin: 0; font-size: 18px; }
+  .kvkk-kapat { width: 36px; height: 36px; border: 0; border-radius: 999px; background: none; color: inherit;
+                font-size: 24px; line-height: 1; cursor: pointer; }
+  .kvkk-govde { overflow-y: auto; padding: 4px 20px 20px; font-size: 14px; }
+  .kvkk-govde .gonder { margin-top: 20px; }
+</style>
 {% endblock %}
 
 {% block icerik %}
@@ -17,10 +33,6 @@
     <p class="ust-etiket">DormLaundary · Yurt çamaşırhanesi</p>
     <h1>Bloğunun çamaşırhanesine katıl.</h1>
     <p class="metin">Bir dakikada hesap aç; makineleri gör, randevunu al, sıran gelince haber al.</p>
-    <a class="hap" href="{{ url_for('randevu.makine') }}">
-      Makinelere göz at
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
-    </a>
   </section>
 
   <section class="kart" aria-labelledby="kayit-baslik">
@@ -59,6 +71,10 @@
         {{ sifre_alani("sifre", "password", "Şifre", "new-password", ipucu="En az 8 karakter") }}
         {{ sifre_alani("sifre-tekrar", "confirm_password", "Şifre tekrarı", "new-password") }}
       </div>
+      {# "Okudum" onayıdır, açık rıza değildir: hizmet için gereken veriler rızaya bağlı olmadan işlenir (KVKK m. 5/2-c) #}
+      {# Kutu, metnin sonundaki düğmeyle işaretlenir: öğrenci metnin tamamını görmüş olur. JavaScript yoksa kutu ve bağlantı normal çalışır. #}
+      <label class="onay"><input type="checkbox" id="kvkk" name="kvkk" value="1" required {% if f.get('kvkk') %}checked{% endif %}>
+        <span><a href="{{ url_for('auth.kvkk') }}" id="kvkk-ac" target="_blank" rel="noopener">KVKK Aydınlatma Metni</a>'ni okudum.</span></label>
       <button class="gonder" type="submit">Hesap oluştur</button>
     </form>
     <div class="alt">
@@ -66,12 +82,34 @@
     </div>
   </section>
 
-  <p class="kunye">Fotoğraf: <a href="https://unsplash.com/@hypernature" rel="noopener" target="_blank">Maximilian Bungart</a> / Unsplash</p>
 </main>
+
+<dialog id="kvkk-pencere" class="kvkk-pencere" aria-labelledby="kvkk-baslik">
+  <div class="kvkk-ust">
+    <h2 id="kvkk-baslik">KVKK Aydınlatma Metni</h2>
+    <button type="button" class="kvkk-kapat" id="kvkk-kapat" aria-label="Kapat">&times;</button>
+  </div>
+  <div class="kvkk-govde" tabindex="0">
+    {% include "_kvkk_metni.html" %}
+    <button type="button" class="gonder" id="kvkk-onayla">Okudum, onaylıyorum</button>
+  </div>
+</dialog>
 {% endblock %}
 
 {% block script %}
 <script>
+  // KVKK: kutu ya da bağlantı tıklanınca metin açılır; kutu yalnızca metnin sonundaki düğmeyle işaretlenir
+  const kvkk = document.getElementById("kvkk"), kvkkPencere = document.getElementById("kvkk-pencere");
+  const kvkkAc = e => { e.preventDefault(); kvkkPencere.showModal(); kvkkPencere.querySelector(".kvkk-govde").scrollTop = 0; };
+  document.getElementById("kvkk-ac").addEventListener("click", kvkkAc);
+  kvkk.addEventListener("click", e => { if (kvkk.checked) kvkkAc(e); });  // işaret kaldırmak serbest
+  document.getElementById("kvkk-kapat").addEventListener("click", () => kvkkPencere.close());
+  document.getElementById("kvkk-onayla").addEventListener("click", () => {
+    kvkk.checked = true;
+    kvkkPencere.close();
+    kvkk.focus();
+  });
+
   // Şifreler eşleşmiyorsa form gönderilmez (sunucu da ayrıca kontrol eder). Ortak script'ten önce: düğme kilitlenmesin.
   document.getElementById("kayit-formu").addEventListener("submit", e => {
     if (document.getElementById("sifre").value === document.getElementById("sifre-tekrar").value) return;

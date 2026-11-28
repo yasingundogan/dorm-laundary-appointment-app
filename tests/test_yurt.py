@@ -25,7 +25,7 @@ def ts(dt):
 
 def kayit_ve_giris(client, email, phone, oda=None):
     data = {"first_name": "Test", "last_name": "Ogrenci", "email": email, "phone": phone,
-            "room": "A-1", "password": "password123", "confirm_password": "password123"}
+            "room": "A-1", "password": "password123", "confirm_password": "password123", "kvkk": "1"}
     if oda:
         data["laundry_room_id"] = oda
     client.post("/kayit", data=data)
@@ -53,7 +53,7 @@ def test_kayitta_secilen_blok_kaydedilir_ve_secim_zorunlu(client, test_db):
     test_db.execute("INSERT INTO laundry_rooms (laundry_room_id, dorm_name, block_name) VALUES (2, 'Merkez Yurdu', 'B Blok')")
     test_db.commit()
     res = client.post("/kayit", data={"first_name": "A", "last_name": "B", "email": "x@test.co", "phone": "05551112233",
-                                      "room": "B-1", "password": "password123", "confirm_password": "password123"})
+                                      "room": "B-1", "password": "password123", "confirm_password": "password123", "kvkk": "1"})
     assert "Yurdunu ve bloğunu seç" in res.get_data(as_text=True)
     kayit_ve_giris(client, "x@test.co", "05551112233", oda=2)
     assert test_db.execute("SELECT laundry_room_id FROM students").fetchone()[0] == 2

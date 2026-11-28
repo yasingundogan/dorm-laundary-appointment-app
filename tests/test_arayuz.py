@@ -9,7 +9,7 @@ EMOJI = re.compile(r"[\U0001F300-\U0001FAFF☀-➿⬀-⯿️]")
 
 def kayit(client, email, phone):
     client.post("/kayit", data={"first_name": "Deniz", "last_name": "Kaya", "email": email, "phone": phone, "room": "A-1",
-                                "password": "password123", "confirm_password": "password123"})
+                                "password": "password123", "confirm_password": "password123", "kvkk": "1"})
     client.post("/giris", data={"email": email, "password": "password123"})
 
 
@@ -45,3 +45,16 @@ def test_arayuzde_emoji_yok():
     dosyalar = glob.glob("templates/*.html") + glob.glob("web/*.py") + ["servis.py", "db.py", "kurallar.py"]
     bulunan = [f"{p}:{n}" for p in dosyalar for n, satir in enumerate(open(p, encoding="utf-8"), 1) if EMOJI.search(satir)]
     assert bulunan == []
+
+
+def test_kvkk_metni_girissiz_acilir_ve_kayitta_baglantisi_var(client, test_db):
+    res = client.get("/kvkk")
+    assert res.status_code == 200 and "Aydınlatma Metni" in res.get_data(as_text=True)
+    assert 'href="/kvkk"' in client.get("/kayit").get_data(as_text=True)
+
+
+def test_kvkk_onayi_olmadan_kayit_olunmaz(client, test_db):
+    res = client.post("/kayit", data={"first_name": "Deniz", "last_name": "Kaya", "email": "k@test.co", "phone": "05550000007",
+                                      "room": "A-1", "password": "password123", "confirm_password": "password123"})
+    assert "KVKK Aydınlatma Metni&#39;ni okuduğunu onaylamalısın" in res.get_data(as_text=True)
+    assert test_db.execute("SELECT COUNT(*) FROM students").fetchone()[0] == 0

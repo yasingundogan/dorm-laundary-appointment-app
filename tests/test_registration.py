@@ -9,7 +9,7 @@ def valid_form(**overrides):
         "phone": "05559998877",
         "room": "A-102",
         "password": "strongpassword1",
-        "confirm_password": "strongpassword1",
+        "confirm_password": "strongpassword1", "kvkk": "1",
     }
     data.update(overrides)
     return data
