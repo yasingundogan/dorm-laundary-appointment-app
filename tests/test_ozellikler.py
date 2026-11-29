@@ -8,6 +8,7 @@ from app import app
 from conftest import randevu_ekle as _randevu_ekle
 from kurallar import calisma_saatleri
 import zaman
+import db as db_modul
 
 
 def yarin(saat):
@@ -257,6 +258,31 @@ def test_profilde_son_dakika_iptali_etiketi(ortam):
     db.commit()
     html = ortam["client"].get("/profil").get_data(as_text=True)
     assert html.count("Son dakika iptali") == 1 and html.count("İptal edildi") == 1
+
+
+def test_son_dakika_iptali_haftalik_haktan_duser(ortam):
+    db = ortam["db"]
+    ogrenci, makine = ortam["a"], ortam["washer"]
+    gec = randevu_ekle(db, ogrenci, makine, yarin(10), "colored")
+    erken = randevu_ekle(db, ogrenci, makine, yarin(14), "colored")
+    db.execute("UPDATE appointments SET status = 'cancelled', cancelled_at = ? WHERE appointment_id = ?",
+               (ts(yarin(10) - timedelta(minutes=10)), gec))
+    db.execute("UPDATE appointments SET status = 'cancelled', cancelled_at = ? WHERE appointment_id = ?",
+               (ts(yarin(14) - timedelta(hours=3)), erken))
+    db.commit()
+    sayi = db_modul.haftalik_randevu_sayisi(ogrenci, ts(yarin(10))[:10], "washer", db)
+    assert sayi == 1
+
+
+def test_arizadan_iptal_haktan_dusmez(ortam):
+    db = ortam["db"]
+    ogrenci, makine = ortam["a"], ortam["washer"]
+    randevu = randevu_ekle(db, ogrenci, makine, yarin(10), "colored")
+    db.execute("UPDATE appointments SET status = 'cancelled', cancel_reason = 'out_of_order' , cancelled_at = ? WHERE appointment_id = ?",
+               (ts(yarin(10) - timedelta(minutes=10)), randevu))
+    db.commit()
+    sayi = db_modul.haftalik_randevu_sayisi(ogrenci, ts(yarin(10))[:10], "washer", db)
+    assert sayi == 0
 
 
 # ---- Hesap silme ----

@@ -198,14 +198,16 @@ def gorevli_yap(email):
 
 
 def haftalik_randevu_sayisi(student_id, zaman, machine_type, conn=None):
-    """zaman'ın pazartesi-pazar haftasında öğrencinin bu tip makinedeki iptal edilmemiş randevu sayısı."""
+    """zaman'ın pazartesi-pazar haftasında öğrencinin bu tip makinedeki iptal edilmemiş ve son dakika (başlangıca <15 dk) iptal edilmiş randevu sayısı"""
     with _baglanti(conn) as conn:
         sonuc = conn.execute("""
             select count(*)
             from appointments a
             join machines m on a.machine_id = m.machine_id
             where a.student_id = ?
-              and a.status != 'cancelled'
+              and (a.status != 'cancelled'
+              or (a.cancel_reason is not 'out_of_order'
+              and a.cancelled_at > datetime(a.start_time , '-15 minutes')))
               and m.machine_type = ?
               and a.start_time >= date(?, 'weekday 0', '-6 days')
               and a.start_time <  date(?, 'weekday 0', '+1 days')
@@ -263,8 +265,8 @@ def ogrenci_randevulari(student_id):
     conn = baglanti_al()
     try:
         return conn.execute(f"""
-            select a.appointment_id, a.start_time, a.end_time, a.program, a.status, a.cancelled_at, a.check_in_at,
-                   a.cancelled_at > datetime(a.start_time, '-15 minutes') as son_dakika,  -- başlangıca 15 dk kala ya da sonra iptal
+            select a.appointment_id, a.start_time, a.end_time, a.program, a.status, a.cancelled_at, a.check_in_at, (a.cancel_reason is not 'out_of_order' and
+                   a.cancelled_at > datetime(a.start_time, '-15 minutes')) as son_dakika,  -- başlangıca 15 dk kala ya da sonra iptal
                    m.machine_no, m.machine_type
             from appointments a
             join machines m on a.machine_id = m.machine_id
@@ -314,10 +316,10 @@ def calisan_randevu(student_id, simdi, en_erken_bitis):
         """, (student_id, simdi, en_erken_bitis)).fetchone()
 
 
-def randevu_iptal(appointment_id, conn):
+def randevu_iptal(appointment_id, conn, neden='student'):
     conn.execute(
-        "update appointments set status = 'cancelled', cancelled_at = ? where appointment_id = ?",
-        (zaman.simdi_metin(), appointment_id)
+        "update appointments set cancel_reason = ?, status = 'cancelled', cancelled_at = ? where appointment_id = ?",
+        (neden, zaman.simdi_metin(), appointment_id)
     )
 
 
@@ -684,7 +686,7 @@ def makineyi_arizali_yap(machine_id, conn):
         where a.machine_id = ? and a.status = 'active' and a.start_time > ?
     """, (machine_id, zaman.simdi_metin())).fetchall()
     for r in randevular:
-        randevu_iptal(r["appointment_id"], conn)
+        randevu_iptal(r["appointment_id"], conn, "out_of_order")
         saat = f"{r['start_time'][8:10]}.{r['start_time'][5:7]} {r['start_time'][11:16]}"
         bildirim_ekle(r["student_id"], "iptal",
                       f"{r['makine']} arızalandı; {saat} randevun iptal edildi. Başka bir makineden yeni randevu alabilirsin.",
