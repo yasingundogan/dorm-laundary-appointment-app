@@ -1,5 +1,5 @@
 """E-posta doğrulama, şifre sıfırlama/değiştirme, oturum kapatma, giriş kilidi, görevli paneli, check-in,
-kurutma hakkı, çamaşırhane değişimi, WhatsApp bildirimleri ve makineler sayfasındaki yeni yönlendirmeler."""
+kurutma hakkı, çamaşırhane değişimi, görev adresi ve makineler sayfasındaki yeni yönlendirmeler."""
 import re
 from datetime import timedelta
 
@@ -8,7 +8,6 @@ import pytest
 from app import app
 from conftest import SABIT_AN, randevu_ekle
 import db
-import whatsapp
 import zaman
 
 SIFRE = "password123"
@@ -330,37 +329,18 @@ def test_ilk_bos_saat_bagi(client, test_db, makineler):
     assert re.search(r'saat=11[^"]*">11:00</a>', html)                    # 10:00 dolu: ilk boş çamaşır 11:00
 
 
-# ---- WhatsApp bildirimleri ----
-@pytest.fixture
-def wa(client, test_db, makineler, monkeypatch):
+# ---- Görev adresi (dış zamanlayıcı) ----
+@pytest.mark.parametrize("anahtar, durum", [("gizli", 200), ("yanlis", 404), ("", 404)])
+def test_gorev_adresi_cron_key_ister(client, monkeypatch, anahtar, durum):
+    from app import app
+    monkeypatch.setitem(app.config, "CSRF_ACIK", True)   # CSRF açıkken de çalışmalı
     monkeypatch.setenv("CRON_KEY", "gizli")
-    monkeypatch.setenv("WA_TOKEN", "token")
-    monkeypatch.setenv("WA_PHONE_ID", "123")
-    giden = []
-    monkeypatch.setattr(whatsapp, "_istek", giden.append)
-    kayit(client)
-    test_db.execute("UPDATE students SET whatsapp_onay_at = ?", (zaman.metin(SABIT_AN),))
-    test_db.commit()
-    return giden
+    assert client.post("/gorev/hatirlatmalar", headers={"X-Cron-Key": anahtar}).status_code == durum
 
 
-def test_camasir_bitince_whatsapp_bir_kez_gider(client, test_db, makineler, wa):
-    randevu_ekle(test_db, sid(test_db), makineler["washer"], SABIT_AN - timedelta(minutes=70), "colored")  # 11:50'de bitti
-    gorev = lambda: client.post("/gorev/hatirlatmalar", headers={"X-Cron-Key": "gizli"})
-    assert gorev().get_json() == {"gonderilen": 1, "hata": 0}
-    (mesaj,) = wa
-    assert mesaj["template"]["name"] == "camasirhane_bildirim"
-    assert "çamaşırın hazır" in mesaj["template"]["components"][0]["parameters"][0]["text"]
-    gorev()
-    assert len(wa) == 1
-
-
-def test_eski_bildirim_whatsapptan_gitmez(client, test_db, makineler, wa):
-    db.bildirim_ekle(sid(test_db), "sira", "eski haber")
-    test_db.execute("UPDATE notifications SET created_at = ?", (zaman.metin(SABIT_AN - timedelta(hours=1)),))
-    test_db.commit()
-    client.post("/gorev/hatirlatmalar", headers={"X-Cron-Key": "gizli"})
-    assert wa == []
+def test_cron_key_yoksa_gorev_kapali(client, monkeypatch):
+    monkeypatch.delenv("CRON_KEY", raising=False)
+    assert client.post("/gorev/hatirlatmalar", headers={"X-Cron-Key": ""}).status_code == 404
 
 
 # ---- Makineler: sıradaki randevu kartı, saatlerde boş sayısı, yapışkan seçici ----

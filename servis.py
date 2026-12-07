@@ -12,7 +12,6 @@ from werkzeug.security import generate_password_hash
 
 import db
 import kurallar
-import whatsapp
 import zaman
 
 
@@ -237,9 +236,6 @@ def hesap_sil(student_id, sifre):
     return None, fotolar
 
 
-GUN_ADLARI = ["Pazartesi", "Salı", "Çarşamba", "Perşembe", "Cuma", "Cumartesi", "Pazar"]
-
-
 # ---- Periyodik işler ----
 
 # Sayfa açılışlarında periyodik işler en fazla bu kadar saniyede bir çalışır (her istekte yazma kilidi alınmasın).
@@ -263,31 +259,3 @@ def periyodik_isler_gerekirse():
     # shortcut: son çalışma zamanı süreç belleğinde; birden çok süreçte her biri ayrı çalışır (zararsız, yalnızca fazladan iş)
     if _son_periyodik is None or time.monotonic() - _son_periyodik >= PERIYODIK_ARALIK:
         periyodik_isler()
-
-
-# Bildirim WhatsApp'tan bundan daha eskiyse gönderilmez (görev bir süre çalışmadıysa bayat haber gitmesin)
-WHATSAPP_BILDIRIM_SURESI = timedelta(minutes=30)
-
-
-def whatsapp_bildirimleri_gonder():
-    """'Çamaşırın bitti', 'sıradaki yer boşaldı' ve iptal bildirimlerini izinli öğrencilere WhatsApp'tan gönderir."""
-    sonuc = {"gonderilen": 0, "hata": 0}
-    simdi = zaman.simdi()
-    for b in db.whatsapp_bildirimlerini_al(simdi, simdi - WHATSAPP_BILDIRIM_SURESI):
-        tamam = whatsapp.sablon_gonder(b["student_phone_no"], "camasirhane_bildirim", [b["message"]])
-        sonuc["gonderilen" if tamam else "hata"] += 1
-    return sonuc
-
-
-def whatsapp_hatirlatmalari_gonder():
-    """Zamanı gelen randevu hatırlatmalarını WhatsApp'tan gönderir. Görev adresi (dış zamanlayıcı) çağırır.
-    Gönderilemeyen tekrar denenmez: geç gelen hatırlatmanın anlamı yok."""
-    sonuc = {"gonderilen": 0, "hata": 0}
-    for r in db.hatirlatilacaklari_al(zaman.simdi(), kurallar.WHATSAPP_HATIRLATMA_ONCESI):
-        bas = zaman.oku(r["start_time"])
-        makine = f"{'Kurutma' if r['machine_type'] == 'dryer' else 'Çamaşır'} makinesi {r['machine_no']}"
-        # Şablonda iki değişken: zaman ("26.11 Perşembe 14:00") ve makine. Meta, kısa metinde çok değişkeni reddediyor.
-        degiskenler = [f"{bas:%d.%m} {GUN_ADLARI[bas.weekday()]} {bas:%H:%M}", makine]
-        tamam = whatsapp.sablon_gonder(r["student_phone_no"], "randevu_hatirlatma", degiskenler)
-        sonuc["gonderilen" if tamam else "hata"] += 1
-    return sonuc

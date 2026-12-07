@@ -153,33 +153,9 @@ python migrations.py --sifirdan # dev only: delete the database and rebuild it (
 
 To change the schema, add the next numbered file (e.g. `002_student_role.sql`). **Never edit a migration that has already been applied**; it has already run on other machines. Each migration runs in a single transaction: if any statement fails, none of it is applied.
 
-## WhatsApp Reminders and Notifications
+## Scheduled Tasks
 
-Students who turn on **"Randevu hatırlatmalarını WhatsApp'tan al"** on the profile edit page get one WhatsApp message 1 hour before each appointment (not for appointments booked less than 1 hour before they start, and not for cancelled ones). Messages go through Meta's WhatsApp Cloud API using the approved template `randevu_hatirlatma`; no extra Python package is needed (`whatsapp.py`).
-
-1. **Template.** In Meta's WhatsApp Manager create a template named `randevu_hatirlatma`, category *Utility*, language *Turkish*, body:
-   ```
-   Merhaba 👋 Yurt çamaşırhanesindeki randevunu hatırlatmak istedik.
-
-   🗓️ Randevu zamanı: {{1}}
-   🧺 Makine: {{2}}
-
-   Lütfen zamanında gel ⏰ Gelemeyeceksen randevunu uygulamadan iptal ederek yerini başka bir öğrenciye bırakabilirsin 🙏
-   ```
-   (sample values: `26.11 Perşembe 14:00`, `Çamaşır makinesi 2`). Meta rejects templates with too many variables for their length, so keep the fixed text. Messages fail until it is approved.
-
-   Students who turned WhatsApp on also get the in-app notifications "laundry finished", "your waitlisted slot is free" and "your booking was cancelled" (machine broke / no check-in). Create a second template named `camasirhane_bildirim`, category *Utility*, language *Turkish*, body:
-   ```
-   Yurt çamaşırhanesinden bir bildirimin var 🧺
-
-   {{1}}
-
-   Ayrıntılar uygulamada.
-   ```
-   (sample value: `Çamaşır makinesi 2: çamaşırın hazır, lütfen makineden al.`). Notifications older than 30 minutes are not sent.
-2. **Environment variables** (e.g. in the PythonAnywhere WSGI file, never in the repo): `WA_TOKEN` (access token), `WA_PHONE_ID` (the *Phone number ID*, not the WhatsApp Business Account ID) and `CRON_KEY` (a long random string, e.g. `python -c "import secrets; print(secrets.token_urlsafe(32))"`).
-3. **Scheduler.** Have an external cron service (e.g. cron-job.org) send `POST https://<your-site>/gorev/hatirlatmalar` with the header `X-Cron-Key: <CRON_KEY>` every 5 minutes. Each run also does the periodic work (no-shows, completed bookings, notifications, old waitlist entries); without the scheduler page views do it at most once a minute. The response is `{"gonderilen": n, "hata": m}` (reminders and notifications together); failures are logged and not retried. Without a valid `CRON_KEY` the address returns 404.
-4. **Limits.** Meta's test number only delivers to up to 5 verified recipient numbers. Real students need a real business number, a permanent (system user) token and per-message billing. PythonAnywhere free accounts can only reach allowlisted sites; check that `graph.facebook.com` is reachable from a PythonAnywhere console before relying on it.
+Periodic work (no-shows, completed bookings, notifications, old waitlist entries) runs on page views at most once a minute. To run it even when nobody opens the site, set `CRON_KEY` (a long random string, e.g. `python -c "import secrets; print(secrets.token_urlsafe(32))"`) in the environment and have an external cron service (e.g. cron-job.org) send `POST https://<your-site>/gorev/hatirlatmalar` with the header `X-Cron-Key: <CRON_KEY>` every 5 minutes. Without a valid `CRON_KEY` the address returns 404.
 
 ## Tests and CI
 
@@ -204,7 +180,7 @@ python migrations.py --sifirdan && sqlite3 camasirhane.db < test.sql
 
 ## Current Scope
 
-Implemented: registration with e-mail verification, login (CSRF protection, rate limiting per e-mail + IP and per IP), password reset and change, dorm/block laundry rooms, machine page with "first free hour", booking with rule checks and a confirmation dialog, check-in and automatic no-shows, cancellation, waitlist, in-app and WhatsApp notifications, profile editing, fault reports with photos, staff panel, a lost-and-found board and a KVKK privacy notice.
+Implemented: registration with e-mail verification, login (CSRF protection, rate limiting per e-mail + IP and per IP), password reset and change, dorm/block laundry rooms, machine page with "first free hour", booking with rule checks and a confirmation dialog, check-in and automatic no-shows, cancellation, waitlist, in-app notifications, profile editing, fault reports with photos, staff panel, a lost-and-found board and a KVKK privacy notice.
 
 Not verified: that a student actually lives in the dorm/block they pick (e-mail verification only proves the address). Login counters live in process memory: behind a proxy add Werkzeug's `ProxyFix`, and with several worker processes move them to the database.
 

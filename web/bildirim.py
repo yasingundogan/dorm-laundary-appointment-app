@@ -21,12 +21,10 @@ def bildirimler():
 
 @bp.route("/gorev/hatirlatmalar", methods=["POST"])
 def gorev():
-    """Dış zamanlayıcı (ör. cron-job.org) birkaç dakikada bir X-Cron-Key başlığıyla çağırır: periyodik işler,
-    WhatsApp randevu hatırlatmaları ve WhatsApp bildirimleri (çamaşır bitti, sıra boşaldı, iptal).
-    Anahtar yoksa ya da yanlışsa adres yokmuş gibi davranır."""
+    """Dış zamanlayıcı (ör. cron-job.org) birkaç dakikada bir X-Cron-Key başlığıyla çağırır: periyodik işler
+    sayfa açılmasa da çalışır. Anahtar yoksa ya da yanlışsa adres yokmuş gibi davranır."""
     beklenen = os.environ.get("CRON_KEY", "")
     if not beklenen or not hmac.compare_digest(beklenen, request.headers.get("X-Cron-Key", "")):
         abort(404)
     servis.periyodik_isler()
-    hatirlatma, bildirim = servis.whatsapp_hatirlatmalari_gonder(), servis.whatsapp_bildirimleri_gonder()
-    return jsonify({k: hatirlatma[k] + bildirim[k] for k in hatirlatma})
+    return jsonify({"tamam": True})

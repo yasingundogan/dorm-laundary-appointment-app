@@ -56,9 +56,6 @@ def profil_duzenle():
         iptal = servis.camasirhane_degisti(session["student_id"], ogrenci["laundry_room_id"])
         if iptal:
             flash(f"Eski çamaşırhanendeki {iptal} randevun iptal edildi.", "basarili")
-    whatsapp_acik = bool(request.form.get("whatsapp"))
-    if whatsapp_acik != bool(ogrenci["whatsapp_onay_at"]):  # yalnızca değişince yazılır: izin anı korunur
-        db.whatsapp_onayi_yaz(session["student_id"], whatsapp_acik)
     session["student_name"] = alanlar["first_name"]  # üst çubuktaki ad güncellensin
     flash("Bilgilerin güncellendi.", "basarili")
     return redirect(url_for("profil.profil"))
