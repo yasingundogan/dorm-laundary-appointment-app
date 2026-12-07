@@ -18,7 +18,10 @@ def _camasirhane():
 def panel():
     camasirhane = _camasirhane()
     return render_template("gorevli.html", arizalar=db.acik_arizalar(camasirhane),
-                           makineler=db.makineler(camasirhane), camasirhane_adi=servis.camasirhane_adi(camasirhane))
+                           makineler=db.makineler(camasirhane), camasirhane_adi=servis.camasirhane_adi(camasirhane),
+                           saatler=db.yogun_saatler(camasirhane),
+                           kullanim=db.makine_kullanimi(camasirhane),
+                           iptaller=db.iptal_ozeti(camasirhane))
 
 
 @bp.route("/ariza/<int:report_id>/onayla", methods=["POST"])

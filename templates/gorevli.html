@@ -19,6 +19,23 @@
     .rozet.ariza { background: var(--arizali-acik); color: var(--arizali); }
     .rozet.calisiyor { background: var(--calisiyor-acik); color: var(--calisiyor); }
     .bos-liste { color: var(--soluk); }
+
+    /* Kullanım istatistikleri (WP-09) */
+    .ozet { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 8px; margin-bottom: 18px; }
+    .ozet div { background: var(--kart); border: 1px solid var(--cizgi); border-radius: 12px; padding: 12px 14px; }
+    .ozet strong { display: block; font-size: 22px; font-variant-numeric: tabular-nums; }
+    .ozet span { font-size: 13px; color: var(--soluk); }
+    h3 { font-size: 15px; margin: 18px 0 8px; }
+    .cubuklar { display: grid; gap: 4px; margin: 0 0 8px; }
+    .cubuk { display: grid; grid-template-columns: 48px 1fr 36px; align-items: center; gap: 8px; font-size: 13px;
+             font-variant-numeric: tabular-nums; }
+    .cubuk .iz { background: var(--kart-2); border-radius: 6px; height: 14px; overflow: hidden; }
+    .cubuk .dolgu { background: var(--camasir); height: 100%; border-radius: 6px; }
+    .cubuk.en-yogun .dolgu { background: var(--marka); }
+    .cubuk .sayi { text-align: right; color: var(--soluk); }
+    .cubuk.kurutma .dolgu { background: var(--kurutma); }
+    .cubuk.hic .sayi { color: var(--arizali); font-weight: 650; }
+    .cubuklar.makine .cubuk { grid-template-columns: 96px 1fr 36px; }
 </style>
 {% endblock %}
 
@@ -75,5 +92,52 @@
       </li>
     {% endfor %}
   </ul>
+
+  <h2>Kullanım istatistikleri</h2>
+  {% set toplam = iptaller["toplam"] or 0 %}
+  {% if toplam %}
+    {% set iptal = iptaller["iptal"] or 0 %}
+    {% set son_dakika = iptaller["son_dakika"] or 0 %}
+    {% set gelmedi = iptaller["gelmedi"] or 0 %}
+    <p class="aciklama">Bu çamaşırhanedeki bütün randevulara göre. Arıza yüzünden yapılan iptaller öğrenci iptali sayılmaz.</p>
+    <div class="ozet">
+      <div><strong>{{ toplam }}</strong><span>randevu</span></div>
+      <div><strong>%{{ (iptal * 100.0 / toplam) | round(1) }}</strong><span>öğrenci iptali ({{ iptal }})</span></div>
+      <div><strong>%{{ (son_dakika * 100.0 / toplam) | round(1) }}</strong><span>son dakika iptali ({{ son_dakika }})</span></div>
+      <div><strong>%{{ (gelmedi * 100.0 / toplam) | round(1) }}</strong><span>gelinmedi ({{ gelmedi }})</span></div>
+    </div>
+  {% else %}
+    <p class="bos-liste">Henüz randevu yok.</p>
+  {% endif %}
+
+  {% if saatler %}
+    {% set en_cok = saatler | map(attribute="randevu_sayisi") | max %}
+    <h3>Saatlere göre randevular</h3>
+    <p class="aciklama">İptal edilenler sayılmaz. En yoğun saat koyu renkte.</p>
+    <div class="cubuklar">
+      {% for s in saatler %}
+        <div class="cubuk{% if s['randevu_sayisi'] == en_cok %} en-yogun{% endif %}">
+          <span>{{ s["saat"] }}:00</span>
+          <div class="iz"><div class="dolgu" style="width: {{ (s['randevu_sayisi'] * 100 / en_cok) | round(1) }}%"></div></div>
+          <span class="sayi">{{ s["randevu_sayisi"] }}</span>
+        </div>
+      {% endfor %}
+    </div>
+  {% endif %}
+
+  {% if kullanim %}
+    {% set en_cok = kullanim | map(attribute="randevu_sayisi") | max %}
+    <h3>Makine başına tamamlanan randevu</h3>
+    <p class="aciklama">Hiç kullanılmayan makineler kırmızı sayıyla en altta.</p>
+    <div class="cubuklar makine">
+      {% for k in kullanim %}
+        <div class="cubuk{% if k['machine_type'] == 'dryer' %} kurutma{% endif %}{% if not k['randevu_sayisi'] %} hic{% endif %}">
+          <span>{{ "Kurutma" if k["machine_type"] == "dryer" else "Çamaşır" }} {{ k["machine_no"] }}</span>
+          <div class="iz"><div class="dolgu" style="width: {{ ((k['randevu_sayisi'] * 100 / en_cok) if en_cok else 0) | round(1) }}%"></div></div>
+          <span class="sayi">{{ k["randevu_sayisi"] }}</span>
+        </div>
+      {% endfor %}
+    </div>
+  {% endif %}
 </main>
 {% endblock %}

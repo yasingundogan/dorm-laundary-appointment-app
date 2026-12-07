@@ -236,6 +236,43 @@ def test_gorevli_baska_camasirhaneyi_yonetemez(client, test_db, gorevli_ortam):
     assert client.post(f"/gorevli/ariza/{gorevli_ortam['report_id']}/reddet").status_code == 404
 
 
+# ---- Kullanım istatistikleri (WP-09) ----
+def test_gorevli_panelinde_istatistikler_gorunur(client, test_db, makineler, gorevli_ortam):
+    html = client.get("/gorevli").get_data(as_text=True)
+    assert "Kullanım istatistikleri" in html
+    assert "Saatlere göre randevular" in html and "10:00" in html     # fixture'daki randevu yarın 10:00
+    assert "Makine başına tamamlanan randevu" in html and "Kurutma 1" in html  # hiç kullanılmayan makine de listede
+
+
+def test_iptal_ozeti_ariza_iptalini_ve_baska_camasirhaneyi_saymaz(client, test_db, makineler):
+    kayit(client)
+    ogrenci = sid(test_db)
+    yarin = (SABIT_AN + timedelta(days=1)).replace(minute=0, second=0, microsecond=0)
+    gec = randevu_ekle(test_db, ogrenci, makineler["washer"], yarin.replace(hour=10), "colored")
+    erken = randevu_ekle(test_db, ogrenci, makineler["washer"], yarin.replace(hour=12), "colored")
+    ariza = randevu_ekle(test_db, ogrenci, makineler["washer"], yarin.replace(hour=14), "colored")
+    randevu_ekle(test_db, ogrenci, makineler["washer"], yarin.replace(hour=16), "colored", status="no_show")
+    iptal = "UPDATE appointments SET status = 'cancelled', cancel_reason = ?, cancelled_at = ? WHERE appointment_id = ?"
+    test_db.execute(iptal, ("student", zaman.metin(yarin.replace(hour=10) - timedelta(minutes=10)), gec))
+    test_db.execute(iptal, ("student", zaman.metin(yarin.replace(hour=12) - timedelta(hours=3)), erken))
+    test_db.execute(iptal, ("out_of_order", zaman.metin(yarin.replace(hour=14) - timedelta(minutes=5)), ariza))
+    # Başka çamaşırhanedeki randevu bu görevlinin istatistiğine girmez
+    test_db.execute("INSERT INTO laundry_rooms (laundry_room_id, dorm_name, block_name) VALUES (2, 'Merkez Yurdu', 'B Blok')")
+    b_makine = test_db.execute("INSERT INTO machines (laundry_room_id, machine_no, machine_type) VALUES (2, 1, 'washer')").lastrowid
+    test_db.commit()
+    randevu_ekle(test_db, ogrenci, b_makine, yarin.replace(hour=18), "colored", status="no_show")
+
+    ozet = db.iptal_ozeti(1)
+    assert (ozet["toplam"], ozet["iptal"], ozet["son_dakika"], ozet["gelmedi"]) == (4, 2, 1, 1)
+
+
+def test_istatistikler_bos_camasirhanede_bozulmaz(client, test_db, makineler, gorevli_ortam):
+    test_db.execute("DELETE FROM appointments")
+    test_db.commit()
+    html = client.get("/gorevli").get_data(as_text=True)
+    assert "Henüz randevu yok." in html and "None" not in html
+
+
 def test_gorevli_yap_komutu(test_db, client):
     kayit(client)
     runner = app.test_cli_runner()
