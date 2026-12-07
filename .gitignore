@@ -16,3 +16,6 @@ __pycache__/
 
 # Öğrencilerin yüklediği arıza fotoğrafları (kişisel veri olabilir, repoya girmez)
 uploads/
+
+# JetBrains (PyCharm) proje ayarları
+.idea/
