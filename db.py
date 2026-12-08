@@ -609,6 +609,44 @@ def acik_arizalar(laundry_room_id):
         """, (laundry_room_id,)).fetchall()
 
 
+def yogun_saatler(laundry_room_id):
+    with _baglanti() as conn:
+        return conn.execute("""
+            select strftime('%H', a.start_time) as saat, count(*) as randevu_sayisi
+            from appointments a
+            join machines m on a.machine_id = m.machine_id
+            where a.status != 'cancelled'
+            and m.laundry_room_id = ?
+            group by saat
+            order by saat
+        """, (laundry_room_id,)).fetchall()
+
+
+def makine_kullanimi(laundry_room_id):
+    with _baglanti() as conn:
+        return conn.execute("""
+            select m.machine_no, m.machine_type, count(a.appointment_id) as randevu_sayisi
+            from machines m
+            left join appointments a on m.machine_id = a.machine_id and a.status = 'completed'
+            where m.laundry_room_id = ?
+            group by m.machine_id
+            order by randevu_sayisi desc
+        """, (laundry_room_id,)).fetchall()
+
+
+def iptal_ozeti(laundry_room_id):
+    with _baglanti() as conn:
+        return conn.execute("""
+            select count(*) as toplam,
+                   sum(case when a.status = 'cancelled' and a.cancel_reason = 'student' then 1 else 0 end) as iptal,
+                   sum(case when a.cancel_reason is not 'out_of_order' and a.cancelled_at > datetime(a.start_time, '-15 minutes') then 1 else 0 end) as son_dakika,
+                   sum(case when a.status = 'no_show' then 1 else 0 end) as gelmedi
+            from appointments a
+            join machines m on m.machine_id = a.machine_id
+            where m.laundry_room_id = ?
+        """, (laundry_room_id,)).fetchone()
+
+
 def ariza_getir(report_id, conn=None):
     with _baglanti(conn) as conn:
         return conn.execute("""
