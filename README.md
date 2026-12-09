@@ -163,7 +163,7 @@ Periodic work (no-shows, completed bookings, notifications, old waitlist entries
 python -m pytest -q
 ```
 
-Tests run against a temporary database built with the same migrations, with "now" fixed to 25 Nov 2026 12:00 so date-based tests do not break as the calendar moves. A GitHub Actions workflow (`.github/workflows/testler.yml`) is prepared but **not yet in the repository**: pushing workflow files requires a GitHub token with the `workflow` scope. Once added, it runs the suite on Python 3.12 and 3.13 for every push to `main` and every pull request, and checks that the database can be rebuilt from scratch with `seed.py`. Until then, run `python -m pytest -q` before opening a pull request.
+Tests run against a temporary database built with the same migrations, with "now" fixed to 25 Nov 2026 12:00 so date-based tests do not break as the calendar moves. The GitHub Actions workflow (`.github/workflows/testler.yml`) runs the suite on Python 3.12 and 3.13 for every push to `main` and every pull request, and checks that the database can be rebuilt from scratch with `seed.py`.
 
 ## SQL Files
 
