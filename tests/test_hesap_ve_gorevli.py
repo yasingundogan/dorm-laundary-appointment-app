@@ -235,7 +235,6 @@ def test_gorevli_baska_camasirhaneyi_yonetemez(client, test_db, gorevli_ortam):
     assert client.post(f"/gorevli/ariza/{gorevli_ortam['report_id']}/reddet").status_code == 404
 
 
-<<<<<<< HEAD
 # ---- Kullanım istatistikleri (WP-09) ----
 def test_gorevli_panelinde_istatistikler_gorunur(client, test_db, makineler, gorevli_ortam):
     html = client.get("/gorevli").get_data(as_text=True)
@@ -271,7 +270,7 @@ def test_istatistikler_bos_camasirhanede_bozulmaz(client, test_db, makineler, go
     test_db.commit()
     html = client.get("/gorevli").get_data(as_text=True)
     assert "Henüz randevu yok." in html and "None" not in html
-=======
+
 def test_ariza_fotografini_yalnizca_kendi_gorevlisi_gorur(client, test_db, gorevli_ortam, tmp_path, monkeypatch):
     monkeypatch.setitem(app.config, "UPLOAD_DIR", str(tmp_path))
     (tmp_path / "f.png").write_bytes(b"\x89PNG\r\n\x1a\nfoto")
@@ -286,7 +285,6 @@ def test_ariza_fotografini_yalnizca_kendi_gorevlisi_gorur(client, test_db, gorev
     test_db.execute("UPDATE students SET laundry_room_id = 2 WHERE student_mail = 'g@test.co'")
     test_db.commit()
     assert client.get(adres).status_code == 404                              # başka çamaşırhanenin görevlisi göremez
->>>>>>> 9a5329d (Faz 0: CI iş akışı, arıza fotoğrafı erişim testi; web push dokümanları kaldırıldı)
 
 
 def test_gorevli_yap_komutu(test_db, client):
