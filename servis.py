@@ -17,6 +17,14 @@ import zaman
 
 # ---- Öğrenci / çamaşırhane ----
 
+GOREVLI_RANDEVU_HATASI = "Görevli hesabıyla randevu alınamaz."
+
+
+def gorevli_mi(student_id):
+    """Görevli randevu almaz ve sıraya girmez. Oturumdan değil veritabanından bakılır: yetki değişebilir."""
+    return bool(db.ogrenci_getir(student_id)["is_staff"])
+
+
 def ogrenci_camasirhanesi(student_id):
     """Öğrencinin çamaşırhanesi (id). Oturumda tutulmaz: profilden değişebilir."""
     return db.ogrenci_getir(student_id)["laundry_room_id"]
@@ -77,6 +85,8 @@ def randevu_olustur(student_id, machine_id, start_time, program):
     """Randevu alır. (bitis, None) ya da (None, hata mesajı) döner.
     Haftalık hak ve çakışma kontrolleri kayıtla aynı kilitli işlemde yapılır: aynı anda gelen iki istek
     ikisi birden "müsait" görüp çakışan (ör. 14:00 ve 15:00 kurutma) randevu yazamaz."""
+    if gorevli_mi(student_id):
+        return None, GOREVLI_RANDEVU_HATASI
     makine = db.makine_getir(machine_id)
     try:
         baslangic = zaman.oku(start_time)
@@ -215,6 +225,8 @@ def ariza_onayla(report_id, laundry_room_id):
 
 def sira_hatasi(student_id, machine_id, baslangic):
     """Bekleme listesine girilebilir mi? Hata mesajı ya da None."""
+    if gorevli_mi(student_id):
+        return GOREVLI_RANDEVU_HATASI
     makine = db.makine_getir(machine_id)
     if makine is None or makine["laundry_room_id"] != ogrenci_camasirhanesi(student_id) or baslangic <= zaman.simdi():
         return "Bu saat için sıraya girilemez."

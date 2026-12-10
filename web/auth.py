@@ -66,16 +66,21 @@ def _sifirlama_ogrencisi(token):
     return student_id if sifre_hash and sifre_hash[-16:] == parca else None
 
 
+def _baslangic_sayfasi():
+    """Girişten sonra açılan sayfa: görevli randevu almaz, doğrudan paneline gider."""
+    return url_for("gorevli.panel" if session.get("gorevli") else "randevu.makine")
+
+
 @bp.route("/")
 def ana_sayfa():
-    return redirect(url_for("randevu.makine" if session.get("student_id") else "auth.giris"))
+    return redirect(_baslangic_sayfasi() if session.get("student_id") else url_for("auth.giris"))
 
 
 @bp.route("/giris", methods=["GET", "POST"])
 def giris():
     if request.method == "GET":
         if session.get("student_id"):
-            return redirect(url_for("randevu.makine"))
+            return redirect(_baslangic_sayfasi())
         return render_template("giris.html")
 
     form = request.form
@@ -109,7 +114,7 @@ def giris():
     session["student_name"] = ogrenci["student_name"]
     session["surum"] = ogrenci["oturum_surumu"]
     session["gorevli"] = bool(ogrenci["is_staff"])
-    return redirect(url_for("randevu.makine"))
+    return redirect(_baslangic_sayfasi())
 
 
 @bp.route("/cikis", methods=["POST"])  # GET değil: başka bir site bağlantıyla oturumu kapatamasın
