@@ -205,6 +205,28 @@ def test_gorevli_olmayan_paneli_goremez(client, test_db):
     assert "Görevli</span>" not in client.get("/makineler").get_data(as_text=True)
 
 
+def test_gorevli_girisi_panele_gider(client, gorevli_ortam):
+    assert client.get("/").headers["Location"].endswith("/gorevli")
+    assert client.get("/giris").headers["Location"].endswith("/gorevli")
+
+
+def test_gorevli_randevu_alamaz_ve_siraya_giremez(client, test_db, makineler, gorevli_ortam):
+    """Düğme gizli olsa da istek elle gönderilebilir: engel sunucuda olmalı."""
+    yarin = SABIT_AN + timedelta(days=1)
+    html = client.post("/randevu", follow_redirects=True, data={
+        "machine_id": makineler["dryer"], "start_time": zaman.metin(yarin.replace(hour=14))}).get_data(as_text=True)
+    assert "Görevli hesabıyla randevu alınamaz." in html
+    # Yarın 10:00 çamaşır makinesi öğrencide dolu: görevli sıraya da giremez
+    client.post("/sira", data={"machine_id": makineler["washer"], "start_time": zaman.metin(yarin.replace(hour=10))})
+    gorevli_id = test_db.execute("SELECT student_id FROM students WHERE student_mail = 'g@test.co'").fetchone()[0]
+    assert test_db.execute("SELECT count(*) FROM appointments WHERE student_id = ?", (gorevli_id,)).fetchone()[0] == 0
+    assert test_db.execute("SELECT count(*) FROM waitlist WHERE student_id = ?", (gorevli_id,)).fetchone()[0] == 0
+
+    sayfa = client.get(f"/makineler?gun={yarin:%Y-%m-%d}&saat=14").get_data(as_text=True)
+    assert "için randevu al" not in sayfa and "Haftalık" not in sayfa
+    assert "Arıza bildir" in sayfa
+
+
 def test_gorevli_arizayi_onaylar_randevu_iptal_ve_bildirim(client, test_db, makineler, gorevli_ortam):
     html = client.get("/gorevli").get_data(as_text=True)
     assert "Su boşaltmıyor" in html and "Ayse Kaya" in html and "Görevli</span>" in html

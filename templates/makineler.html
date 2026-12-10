@@ -209,7 +209,7 @@
 
   {# #liste: gün/saat değişince yalnızca bu bölüm yeniden yüklenir #}
   <div id="liste" data-camasirhane="{{ '' if session.student_id else camasirhane }}">
-  {% include "_haftalik_hak.html" %}
+  {% if not session.gorevli %}{% include "_haftalik_hak.html" %}{% endif %}
 
   <p class="ozet">
     {{ secili_gun.day }} {{ ay_adlari[secili_gun.month - 1] }} {{ gun_adlari[secili_gun.weekday()] }}, {{ "%02d:00" % saat }}:
@@ -249,7 +249,9 @@
           {% endif %}
 
           {% if session.student_id %}
-            {% if durum == "uygun" %}
+            {% if session.gorevli %}
+              {# Görevli randevu almaz; makine durumunu görür ve arıza bildirebilir #}
+            {% elif durum == "uygun" %}
               {# JavaScript yoksa bu form doğrudan gönderilir; varsa onay paneli açılır #}
               <form method="post" action="{{ url_for('randevu.randevu_al') }}" class="al" data-makine="{{ ad }}" data-tur="{{ tip }}"
                     data-beyaz="{{ 1 if saat in beyaz_olur[m.machine_id] else 0 }}">
